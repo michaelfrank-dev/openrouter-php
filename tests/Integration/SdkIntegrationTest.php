@@ -23,6 +23,7 @@ use MichaelFrank\OpenRouter\Requests\Messages\UserMessage;
 use MichaelFrank\OpenRouter\Requests\ImageGenerationRequest;
 use MichaelFrank\OpenRouter\Requests\ModelListQuery;
 use MichaelFrank\OpenRouter\Requests\RerankRequest;
+use MichaelFrank\OpenRouter\Requests\ServiceTier;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Client\ClientInterface;
 use Psr\Http\Message\RequestFactoryInterface;
@@ -758,5 +759,257 @@ final class SdkIntegrationTest extends TestCase
 
         $client = $this->getClient();
         $client->deleteBatch('');
+    }
+
+    public function testChatCompletionWithServiceTierIntegration(): void
+    {
+        $payload = [
+            'id' => 'gen-tier-001',
+            'model' => 'openai/gpt-5-mini',
+            'object' => 'chat.completion',
+            'created' => 1765000010,
+            'service_tier' => 'flex',
+            'choices' => [
+                [
+                    'index' => 0,
+                    'message' => [
+                        'role' => 'assistant',
+                        'content' => 'Flex tier response',
+                    ],
+                    'finish_reason' => 'stop',
+                ],
+            ],
+            'usage' => [
+                'prompt_tokens' => 12,
+                'completion_tokens' => 4,
+                'total_tokens' => 16,
+            ],
+        ];
+
+        $response = new Response(200, ['X-Generation-Id' => 'gen-tier-001'], json_encode($payload, JSON_THROW_ON_ERROR));
+
+        /** @var \PHPUnit\Framework\MockObject\MockObject&ClientInterface $mock */
+        $mock = $this->clientMock;
+        $mock->expects($this->once())
+            ->method('sendRequest')
+            ->with($this->callback(function (\Psr\Http\Message\RequestInterface $request): bool {
+                $this->assertSame('POST', $request->getMethod());
+                $this->assertSame('https://openrouter.ai/api/v1/chat/completions', (string) $request->getUri());
+                $decoded = json_decode((string) $request->getBody(), true, 512, JSON_THROW_ON_ERROR);
+                $this->assertIsArray($decoded);
+                $this->assertSame('flex', $decoded['service_tier'] ?? null);
+                return true;
+            }))
+            ->willReturn($response);
+
+        $client = $this->getClient();
+        $request = new CompletionRequest(
+            model: 'openai/gpt-5-mini',
+            messages: [new UserMessage('Hello')],
+            options: (new CompletionOptions())->withServiceTier(ServiceTier::FLEX)
+        );
+
+        $chatResponse = $client->completions($request);
+
+        $this->assertSame('flex', $chatResponse->serviceTier);
+        $this->assertSame('gen-tier-001', $chatResponse->metadata->requestId);
+    }
+
+    public function testStreamCompletionsWithServiceTierIntegration(): void
+    {
+        $chunk1 = json_encode([
+            'id' => 'gen-stream-tier-1',
+            'choices' => [['index' => 0, 'delta' => ['content' => 'Fast ']]],
+        ], JSON_THROW_ON_ERROR);
+        $chunk2 = json_encode([
+            'id' => 'gen-stream-tier-1',
+            'service_tier' => 'priority',
+            'choices' => [['index' => 0, 'delta' => ['content' => 'reply'], 'finish_reason' => 'stop']],
+            'usage' => ['prompt_tokens' => 5, 'completion_tokens' => 2, 'total_tokens' => 7],
+        ], JSON_THROW_ON_ERROR);
+
+        $sseBody = "data: {$chunk1}\n\ndata: {$chunk2}\n\ndata: [DONE]\n";
+        $response = new Response(200, ['Content-Type' => 'text/event-stream'], $sseBody);
+
+        /** @var \PHPUnit\Framework\MockObject\MockObject&ClientInterface $mock */
+        $mock = $this->clientMock;
+        $mock->expects($this->once())
+            ->method('sendRequest')
+            ->with($this->callback(function (\Psr\Http\Message\RequestInterface $request): bool {
+                $decoded = json_decode((string) $request->getBody(), true, 512, JSON_THROW_ON_ERROR);
+                $this->assertIsArray($decoded);
+                $this->assertTrue($decoded['stream'] ?? false);
+                $this->assertSame('fast', $decoded['service_tier'] ?? null);
+                return true;
+            }))
+            ->willReturn($response);
+
+        $client = $this->getClient();
+        $request = new CompletionRequest(
+            model: 'openai/gpt-5-mini',
+            messages: [new UserMessage('Hi')],
+            options: new CompletionOptions(serviceTier: ServiceTier::FAST)
+        );
+
+        $chunks = iterator_to_array($client->streamCompletions($request));
+
+        $this->assertCount(2, $chunks);
+        $this->assertNull($chunks[0]->serviceTier);
+        $this->assertSame('priority', $chunks[1]->serviceTier);
+        $this->assertNotNull($chunks[1]->usage);
+        $this->assertSame(7, $chunks[1]->usage->totalTokens);
+    }
+
+    public function testDisallowedServiceTier403MapsToApiRequestException(): void
+    {
+        $errorBody = json_encode([
+            'error' => [
+                'code' => 403,
+                'message' => 'Service tier "ultrafast" is not allowed by workspace policy.',
+            ],
+        ], JSON_THROW_ON_ERROR);
+
+        $response = new Response(403, ['X-Generation-Id' => 'gen-err-403'], $errorBody);
+
+        /** @var \PHPUnit\Framework\MockObject\MockObject&ClientInterface $mock */
+        $mock = $this->clientMock;
+        $mock->expects($this->once())
+            ->method('sendRequest')
+            ->willReturn($response);
+
+        $client = $this->getClient();
+        $request = new CompletionRequest(
+            model: 'openai/gpt-6-astra',
+            messages: [new UserMessage('Hi')],
+            options: new CompletionOptions(serviceTier: ServiceTier::ULTRAFAST)
+        );
+
+        try {
+            $client->completions($request);
+            $this->fail('Expected ApiRequestException was not thrown.');
+        } catch (\MichaelFrank\OpenRouter\Exceptions\ApiRequestException $e) {
+            $this->assertSame(403, $e->getStatusCode());
+            $this->assertSame($errorBody, $e->getResponseBody());
+            $this->assertSame('gen-err-403', $e->getMetadata()?->requestId);
+        }
+    }
+
+    public function testBatchItemSerializesCompletionRequestServiceTier(): void
+    {
+        $batchRequest = new BatchCreateRequest(
+            endpoint: new BatchEndpoint(BatchEndpoint::CHAT_COMPLETIONS),
+            model: 'openai/gpt-5-mini',
+            requests: [
+                new BatchItem(
+                    customId: 'req-tier-1',
+                    body: new CompletionRequest(
+                        model: 'openai/gpt-5-mini',
+                        messages: [new UserMessage('Batch flex')],
+                        options: (new CompletionOptions())->withServiceTier(ServiceTier::FLEX)
+                    )
+                ),
+            ]
+        );
+
+        $payload = $batchRequest->toArray();
+        $requests = $payload['requests'] ?? [];
+        $this->assertIsArray($requests);
+        $firstItem = $requests[0] ?? null;
+        $this->assertIsArray($firstItem);
+        $itemBody = $firstItem['body'] ?? null;
+        $this->assertIsArray($itemBody);
+        $this->assertSame('flex', $itemBody['service_tier'] ?? null);
+    }
+
+    public function testModelEndpointsIntegration(): void
+    {
+        $payload = [
+            'data' => [
+                'id' => 'openai/gpt-6.2-sol',
+                'name' => 'OpenAI: GPT-6.2 Sol',
+                'endpoints' => [
+                    [
+                        'name' => 'OpenAI | openai/gpt-6.2-sol',
+                        'provider_name' => 'OpenAI',
+                        'tag' => 'openai/fast',
+                        'service_tier' => 'priority',
+                        'context_length' => 1050000,
+                        'pricing' => [
+                            'prompt' => '0.000004',
+                            'completion' => '0.00002',
+                        ],
+                        'supported_parameters' => ['tools', 'reasoning'],
+                    ],
+                ],
+            ],
+        ];
+
+        $response = new Response(200, ['X-Generation-Id' => 'req-ep-int'], json_encode($payload, JSON_THROW_ON_ERROR));
+
+        /** @var \PHPUnit\Framework\MockObject\MockObject&ClientInterface $mock */
+        $mock = $this->clientMock;
+        $mock->expects($this->once())
+            ->method('sendRequest')
+            ->with($this->callback(function (\Psr\Http\Message\RequestInterface $request): bool {
+                $this->assertSame('GET', $request->getMethod());
+                $this->assertSame(
+                    'https://openrouter.ai/api/v1/models/openai/gpt-6.2-sol/endpoints',
+                    (string) $request->getUri()
+                );
+                return true;
+            }))
+            ->willReturn($response);
+
+        $client = $this->getClient();
+        $endpointsResponse = $client->modelEndpoints('openai', 'gpt-6.2-sol');
+
+        $this->assertSame('openai/gpt-6.2-sol', $endpointsResponse->id);
+        $this->assertSame('req-ep-int', $endpointsResponse->metadata->requestId);
+        $this->assertCount(1, $endpointsResponse->endpoints);
+        $this->assertSame('priority', $endpointsResponse->endpoints[0]->serviceTier);
+        $this->assertSame('openai/fast', $endpointsResponse->endpoints[0]->tag);
+    }
+
+    public function testModelEndpointsValidationThrowsOnEmptyAuthor(): void
+    {
+        $this->expectException(\MichaelFrank\OpenRouter\Exceptions\ValidationException::class);
+        $this->expectExceptionMessage('Model author cannot be empty.');
+
+        $client = $this->getClient();
+        $client->modelEndpoints('   ', 'gpt-6.2-sol');
+    }
+
+    public function testModelEndpointsValidationThrowsOnEmptySlug(): void
+    {
+        $this->expectException(\MichaelFrank\OpenRouter\Exceptions\ValidationException::class);
+        $this->expectExceptionMessage('Model slug cannot be empty.');
+
+        $client = $this->getClient();
+        $client->modelEndpoints('openai', '');
+    }
+
+    public function testModelEndpoints404MapsToApiRequestException(): void
+    {
+        $errorBody = json_encode([
+            'error' => ['code' => 404, 'message' => 'Model not found'],
+        ], JSON_THROW_ON_ERROR);
+
+        $response = new Response(404, [], $errorBody);
+
+        /** @var \PHPUnit\Framework\MockObject\MockObject&ClientInterface $mock */
+        $mock = $this->clientMock;
+        $mock->expects($this->once())
+            ->method('sendRequest')
+            ->willReturn($response);
+
+        $client = $this->getClient();
+
+        try {
+            $client->modelEndpoints('openai', 'non-existent-model');
+            $this->fail('Expected ApiRequestException was not thrown.');
+        } catch (\MichaelFrank\OpenRouter\Exceptions\ApiRequestException $e) {
+            $this->assertSame(404, $e->getStatusCode());
+            $this->assertSame($errorBody, $e->getResponseBody());
+        }
     }
 }

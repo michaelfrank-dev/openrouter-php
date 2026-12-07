@@ -1,0 +1,22 @@
+{
+  "id": "gen-null-123456",
+  "object": "chat.completion",
+  "created": 1765000001,
+  "model": "openai/gpt-5-mini",
+  "service_tier": null,
+  "choices": [
+    {
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": "No service tier reported."
+      },
+      "finish_reason": "stop"
+    }
+  ],
+  "usage": {
+    "prompt_tokens": 10,
+    "completion_tokens": 4,
+    "total_tokens": 14
+  }
+}

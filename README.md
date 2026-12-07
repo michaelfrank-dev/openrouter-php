@@ -21,11 +21,11 @@ This is an *unofficial*, community-maintained PHP SDK for the OpenRouter API. It
 > [!NOTE]
 > This SDK does not yet have all OpenRouter endpoints and options implemented. Currently implemented features and endpoints include:
 > - **Chat Completions:** Standard completions (`completions`) and real-time SSE streaming (`streamCompletions`).
-> - **Provider Routing & Fallbacks:** Model fallbacks, provider sorting (price, throughput, latency), percentile cutoffs, and max pricing.
+> - **Provider Routing & Fallbacks:** Model fallbacks, provider sorting (price, throughput, latency), percentile cutoffs, max pricing, and service tier selection (`ServiceTier`).
 > - **Server-Side Tools:** Model-driven Web Search (`OpenRouterWebSearchTool`), Web Fetch (`OpenRouterWebFetchTool`), Image Generation (`OpenRouterImageGenerationTool`), and SpaceXAI X Search (`SpaceXXSearchTool`).
 > - **Routing-Level Grounding & Filters:** Model-agnostic web search options (`WebSearchOptions`) and X/Twitter search filtering (`XSearchFilter`).
 > - **Client-Side Tool Calling:** Function definitions (`ToolDefinition`) and multi-turn tool message handling.
-> - **Models & Endpoints Discovery:** Listing and querying models (`models`), image generation models catalog (`imageModels`), and per-endpoint capabilities & pricing (`imageModelEndpoints`).
+> - **Models & Endpoints Discovery:** Listing and querying models (`models`), per-model provider endpoints & service tiers (`modelEndpoints`), image generation models catalog (`imageModels`), and image endpoint capabilities & pricing (`imageModelEndpoints`).
 > - **Text Embeddings:** Generating vector embeddings (`embeddings`).
 > - **Document Reranking:** Scoring and reordering documents based on search queries (`rerank`).
 > - **Audio (Speech & Transcriptions):** Text-to-speech synthesis with direct file export (`speech`) and audio file transcription (`transcriptions`).
@@ -125,6 +125,35 @@ $request = new CompletionRequest(
 $response = $client->completions($request);
 ```
 
+### Service Tiers (Cost & Latency Tradeoffs)
+
+OpenRouter supports multiple capacity tiers (`default`, `flex`, `priority`/`fast`, and `ultrafast`). Use the extensible `ServiceTier` wrapper in `CompletionOptions` when you want to request a specific tier explicitly, and inspect `$response->serviceTier` (or `$chunk->serviceTier` in streaming) to see which tier actually served the request:
+
+```php
+use MichaelFrank\OpenRouter\Requests\CompletionOptions;
+use MichaelFrank\OpenRouter\Requests\CompletionRequest;
+use MichaelFrank\OpenRouter\Requests\Messages\UserMessage;
+use MichaelFrank\OpenRouter\Requests\ProviderPreferences;
+use MichaelFrank\OpenRouter\Requests\ServiceTier;
+
+// Explicit tier request (recommended when the tier itself matters, e.g. flex pricing)
+$request = new CompletionRequest(
+    model: 'openai/gpt-5-mini',
+    messages: [new UserMessage('Summarize the tradeoffs between latency and cost.')],
+    options: (new CompletionOptions())
+        ->withServiceTier(ServiceTier::FLEX)
+        ->withProviderPreferences(new ProviderPreferences(only: ['openai'])),
+);
+
+$response = $client->completions($request);
+echo 'Served by tier: ' . ($response->serviceTier ?? 'unknown');
+```
+
+**Choosing between routing options:**
+- **`:nitro` / `:floor` model variants** (e.g. `openai/gpt-5:nitro`, `openai/gpt-5:floor`): recommended starting point for most workloads; tier endpoints compete on throughput (`:nitro`) or price (`:floor`) and only serve if they win.
+- **`ServiceTier` (`service_tier` parameter)**: pins a preferred tier (`ServiceTier::DEFAULT`, `ServiceTier::FLEX`, `ServiceTier::PRIORITY`, `ServiceTier::FAST`, `ServiceTier::ULTRAFAST`, or any future string via `ServiceTier::fromString()`).
+- **Tier slugs in `ProviderPreferences`** (`$only` / `$order`, e.g. `['openai/fast']` or `['openai/ultrafast']`): targets a specific provider's tier endpoint directly.
+
 ### Filtering and Querying Models list
 
 ```php
@@ -137,6 +166,33 @@ $models = $client->models(
         outputModalities: 'text',
     ),
 );
+```
+
+### Inspecting Model Endpoints & Available Service Tiers
+
+Use `modelEndpoints(string $author, string $slug)` to inspect per-provider deployments, pricing, quantization, and available `serviceTier` / `tag` values before routing:
+
+```php
+use MichaelFrank\OpenRouter\Requests\ProviderPreferences;
+use MichaelFrank\OpenRouter\Requests\ServiceTier;
+
+$endpointsResponse = $client->modelEndpoints('openai', 'gpt-6.2-sol');
+
+foreach ($endpointsResponse->findByServiceTier(ServiceTier::PRIORITY) as $endpoint) {
+    echo sprintf(
+        "%s (%s) — prompt=%s, completion=%s\n",
+        $endpoint->providerName,
+        $endpoint->tag ?? 'n/a',
+        $endpoint->pricing?->prompt ?? 'n/a',
+        $endpoint->pricing?->completion ?? 'n/a',
+    );
+}
+
+// Pin a discovered tier endpoint tag directly in ProviderPreferences
+$priorityEndpoints = $endpointsResponse->findByServiceTier(ServiceTier::PRIORITY);
+if ($priorityEndpoints !== [] && $priorityEndpoints[0]->tag !== null) {
+    $providerPrefs = new ProviderPreferences(only: [$priorityEndpoints[0]->tag]);
+}
 ```
 
 ### Server-Side Tools (Web Search, Fetch & Image Generation)

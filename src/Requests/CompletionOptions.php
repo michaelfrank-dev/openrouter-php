@@ -29,6 +29,8 @@ use MichaelFrank\OpenRouter\Requests\Tools\ToolDefinition;
  */
 final class CompletionOptions implements \JsonSerializable
 {
+    public readonly ?ServiceTier $serviceTier;
+
     /**
      * CompletionOptions constructor.
      *
@@ -64,6 +66,8 @@ final class CompletionOptions implements \JsonSerializable
      * @param string|null $user
      * @param ReasoningConfig|null $reasoning Unified reasoning tokens configuration.
      * @param array<string, mixed> $extraParameters Arbitrary/beta parameters merged directly into payload.
+     * @param ServiceTier|string|null $serviceTier Explicit OpenRouter service tier selection.
+     * @throws \MichaelFrank\OpenRouter\Exceptions\ValidationException When a string service tier is empty.
      */
     public function __construct(
         public readonly ?float $temperature = null,
@@ -98,7 +102,9 @@ final class CompletionOptions implements \JsonSerializable
         public readonly ?string $user = null,
         public readonly ?ReasoningConfig $reasoning = null,
         public readonly array $extraParameters = [],
+        ServiceTier|string|null $serviceTier = null,
     ) {
+        $this->serviceTier = is_string($serviceTier) ? ServiceTier::fromString($serviceTier) : $serviceTier;
     }
 
     /**
@@ -243,6 +249,15 @@ final class CompletionOptions implements \JsonSerializable
             }
         }
 
+        $serviceTier = null;
+        if (isset($data['service_tier'])) {
+            if ($data['service_tier'] instanceof ServiceTier) {
+                $serviceTier = $data['service_tier'];
+            } elseif (is_string($data['service_tier']) && trim($data['service_tier']) !== '') {
+                $serviceTier = ServiceTier::fromString($data['service_tier']);
+            }
+        }
+
         $knownKeys = [
             'temperature',
             'top_p',
@@ -275,6 +290,7 @@ final class CompletionOptions implements \JsonSerializable
             'provider',
             'response_format',
             'reasoning',
+            'service_tier',
         ];
 
         $extraParameters = [];
@@ -317,6 +333,7 @@ final class CompletionOptions implements \JsonSerializable
             user: is_string($user) ? $user : null,
             reasoning: $reasoning,
             extraParameters: $extraParameters,
+            serviceTier: $serviceTier,
         );
     }
 
@@ -361,6 +378,7 @@ final class CompletionOptions implements \JsonSerializable
             user: $this->user,
             reasoning: $this->reasoning,
             extraParameters: $this->extraParameters,
+            serviceTier: $this->serviceTier,
         );
     }
 
@@ -407,6 +425,7 @@ final class CompletionOptions implements \JsonSerializable
             user: $this->user,
             reasoning: $this->reasoning,
             extraParameters: $this->extraParameters,
+            serviceTier: $this->serviceTier,
         );
     }
 
@@ -456,6 +475,7 @@ final class CompletionOptions implements \JsonSerializable
             user: $this->user,
             reasoning: $this->reasoning,
             extraParameters: $this->extraParameters,
+            serviceTier: $this->serviceTier,
         );
     }
 
@@ -500,6 +520,7 @@ final class CompletionOptions implements \JsonSerializable
             user: $this->user,
             reasoning: $this->reasoning,
             extraParameters: $this->extraParameters,
+            serviceTier: $this->serviceTier,
         );
     }
 
@@ -544,6 +565,7 @@ final class CompletionOptions implements \JsonSerializable
             user: $this->user,
             reasoning: $this->reasoning,
             extraParameters: $this->extraParameters,
+            serviceTier: $this->serviceTier,
         );
     }
 
@@ -588,6 +610,7 @@ final class CompletionOptions implements \JsonSerializable
             user: $this->user,
             reasoning: $this->reasoning,
             extraParameters: $this->extraParameters,
+            serviceTier: $this->serviceTier,
         );
     }
 
@@ -632,6 +655,7 @@ final class CompletionOptions implements \JsonSerializable
             user: $this->user,
             reasoning: $this->reasoning,
             extraParameters: $this->extraParameters,
+            serviceTier: $this->serviceTier,
         );
     }
 
@@ -676,6 +700,7 @@ final class CompletionOptions implements \JsonSerializable
             user: $this->user,
             reasoning: $this->reasoning,
             extraParameters: $this->extraParameters,
+            serviceTier: $this->serviceTier,
         );
     }
 
@@ -720,6 +745,7 @@ final class CompletionOptions implements \JsonSerializable
             user: $this->user,
             reasoning: $reasoning,
             extraParameters: $this->extraParameters,
+            serviceTier: $this->serviceTier,
         );
     }
 
@@ -841,7 +867,64 @@ final class CompletionOptions implements \JsonSerializable
             user: $this->user,
             reasoning: $this->reasoning,
             extraParameters: $merged,
+            serviceTier: $this->serviceTier,
         );
+    }
+
+    /**
+     * Returns a new instance with the service tier updated.
+     *
+     * @param ServiceTier|string|null $serviceTier
+     * @return self
+     * @throws \MichaelFrank\OpenRouter\Exceptions\ValidationException When a string service tier is empty.
+     */
+    public function withServiceTier(ServiceTier|string|null $serviceTier): self
+    {
+        return new self(
+            temperature: $this->temperature,
+            topP: $this->topP,
+            topK: $this->topK,
+            minP: $this->minP,
+            topA: $this->topA,
+            seed: $this->seed,
+            maxTokens: $this->maxTokens,
+            stop: $this->stop,
+            repetitionPenalty: $this->repetitionPenalty,
+            presencePenalty: $this->presencePenalty,
+            frequencyPenalty: $this->frequencyPenalty,
+            tools: $this->tools,
+            toolChoice: $this->toolChoice,
+            parallelToolCalls: $this->parallelToolCalls,
+            provider: $this->provider,
+            route: $this->route,
+            transforms: $this->transforms,
+            plugins: $this->plugins,
+            webSearchOptions: $this->webSearchOptions,
+            xSearchFilter: $this->xSearchFilter,
+            stream: $this->stream,
+            responseFormat: $this->responseFormat,
+            verbosity: $this->verbosity,
+            includeReasoning: $this->includeReasoning,
+            responseHealing: $this->responseHealing,
+            logitBias: $this->logitBias,
+            prediction: $this->prediction,
+            logprobs: $this->logprobs,
+            topLogprobs: $this->topLogprobs,
+            user: $this->user,
+            reasoning: $this->reasoning,
+            extraParameters: $this->extraParameters,
+            serviceTier: $serviceTier,
+        );
+    }
+
+    /**
+     * Returns a new instance with the service tier removed.
+     *
+     * @return self
+     */
+    public function withoutServiceTier(): self
+    {
+        return $this->withServiceTier(null);
     }
 
     /**
@@ -884,6 +967,7 @@ final class CompletionOptions implements \JsonSerializable
             'logprobs' => $this->logprobs,
             'top_logprobs' => $this->topLogprobs,
             'user' => $this->user,
+            'service_tier' => $this->serviceTier?->value,
         ];
 
         foreach ($fields as $key => $val) {

@@ -50,6 +50,16 @@ interface OpenRouterInterface
     public function models(?\MichaelFrank\OpenRouter\Requests\ModelListQuery $query = null): \MichaelFrank\OpenRouter\Responses\ModelListResponse;
 
     /**
+     * Returns per-provider endpoints, pricing, quantization, and service tiers available for a model.
+     *
+     * @param string $author Model author/organization
+     * @param string $slug Model slug
+     * @return \MichaelFrank\OpenRouter\Responses\ModelEndpointsResponse
+     * @throws \MichaelFrank\OpenRouter\Exceptions\OpenRouterException
+     */
+    public function modelEndpoints(string $author, string $slug): \MichaelFrank\OpenRouter\Responses\ModelEndpointsResponse;
+
+    /**
      * Reranks a list of documents based on a search query.
      *
      * @param \MichaelFrank\OpenRouter\Requests\RerankRequest $request

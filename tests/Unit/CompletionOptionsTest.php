@@ -11,6 +11,7 @@ use MichaelFrank\OpenRouter\Requests\ProviderRouting\ProviderSort;
 use MichaelFrank\OpenRouter\Requests\ProviderRouting\SearchContextSize;
 use MichaelFrank\OpenRouter\Requests\ProviderRouting\WebSearchOptions;
 use MichaelFrank\OpenRouter\Requests\ProviderRouting\XSearchFilter;
+use MichaelFrank\OpenRouter\Requests\ServiceTier;
 use MichaelFrank\OpenRouter\Requests\Tools\ToolDefinition;
 use MichaelFrank\OpenRouter\Requests\Tools\OpenRouterWebSearchTool;
 use MichaelFrank\OpenRouter\Requests\Tools\OpenRouterWebFetchTool;
@@ -185,5 +186,54 @@ final class CompletionOptionsTest extends TestCase
         $this->assertIsString($json);
         $this->assertStringContainsString('"x_search":{"allowed_x_handles":["OpenRouterAI"]}', $json);
         $this->assertStringContainsString('"plugins":[{"id":"web","x_search":{}}]', $json);
+    }
+
+    public function testServiceTierSerializationImmutabilityAndFromArray(): void
+    {
+        $defaultOptions = new CompletionOptions();
+        $this->assertNull($defaultOptions->serviceTier);
+        $this->assertArrayNotHasKey('service_tier', $defaultOptions->toArray());
+
+        $withTier = $defaultOptions->withServiceTier(ServiceTier::FLEX);
+        $this->assertNotSame($defaultOptions, $withTier);
+        $this->assertNull($defaultOptions->serviceTier);
+        $this->assertInstanceOf(ServiceTier::class, $withTier->serviceTier);
+        $this->assertSame('flex', $withTier->serviceTier->value);
+        $this->assertSame('flex', $withTier->toArray()['service_tier'] ?? null);
+
+        // Verify propagation through other immutable with* builders
+        $chained = $withTier
+            ->withStream(true)
+            ->withProviderPreferences(new ProviderPreferences(only: ['openai']))
+            ->withReasoningEffort('low')
+            ->withExtraParameter('custom_flag', true);
+
+        $this->assertInstanceOf(ServiceTier::class, $chained->serviceTier);
+        $this->assertSame('flex', $chained->serviceTier->value);
+        $this->assertSame('flex', $chained->toArray()['service_tier'] ?? null);
+
+        // Verify clearing via withoutServiceTier
+        $cleared = $chained->withoutServiceTier();
+        $this->assertNotSame($chained, $cleared);
+        $this->assertNull($cleared->serviceTier);
+        $this->assertArrayNotHasKey('service_tier', $cleared->toArray());
+
+        // Verify constructor accepts ServiceTier object directly
+        $fromObject = new CompletionOptions(serviceTier: ServiceTier::ultrafast());
+        $this->assertSame('ultrafast', $fromObject->toArray()['service_tier'] ?? null);
+
+        // Verify fromArray ingests service_tier without leaking to extraParameters
+        $fromArray = CompletionOptions::fromArray([
+            'temperature' => 0.2,
+            'service_tier' => 'priority',
+        ]);
+        $this->assertInstanceOf(ServiceTier::class, $fromArray->serviceTier);
+        $this->assertSame('priority', $fromArray->serviceTier->value);
+        $this->assertArrayNotHasKey('service_tier', $fromArray->extraParameters);
+
+        $fromArrayObject = CompletionOptions::fromArray([
+            'service_tier' => ServiceTier::fast(),
+        ]);
+        $this->assertSame('fast', $fromArrayObject->serviceTier?->value);
     }
 }

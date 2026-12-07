@@ -41,6 +41,7 @@ use MichaelFrank\OpenRouter\Responses\ImageGenerationResponse;
 use MichaelFrank\OpenRouter\Responses\ImageModelEndpointsResponse;
 use MichaelFrank\OpenRouter\Responses\ImageModelsListResponse;
 use MichaelFrank\OpenRouter\Responses\ImageStreamingResponse;
+use MichaelFrank\OpenRouter\Responses\ModelEndpointsResponse;
 use MichaelFrank\OpenRouter\Responses\ModelListResponse;
 use MichaelFrank\OpenRouter\Responses\RerankResponse;
 
@@ -196,6 +197,27 @@ final class OpenRouter implements OpenRouterInterface
         $payload = $validator->decode($response);
 
         return ModelListResponse::fromArray($payload, ResponseMetadata::fromResponse($response));
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function modelEndpoints(string $author, string $slug): ModelEndpointsResponse
+    {
+        if (trim($author) === '') {
+            throw new ValidationException('Model author cannot be empty.');
+        }
+        if (trim($slug) === '') {
+            throw new ValidationException('Model slug cannot be empty.');
+        }
+
+        $psrRequest = $this->requestBuilder->buildModelEndpointsRequest($author, $slug);
+        $response = $this->sendRequest($psrRequest);
+
+        $validator = new JsonResponseValidator();
+        $payload = $validator->decode($response);
+
+        return ModelEndpointsResponse::fromArray($payload, ResponseMetadata::fromResponse($response));
     }
 
     /**

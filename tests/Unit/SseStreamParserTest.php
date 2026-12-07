@@ -106,4 +106,53 @@ final class SseStreamParserTest extends TestCase
 
         iterator_to_array($parser->parse($response));
     }
+
+    public function testParseStreamChunksExtractsTopLevelServiceTierAndUsage(): void
+    {
+        $chunk1 = [
+            'id' => 'chunk-tier-1',
+            'choices' => [
+                [
+                    'index' => 0,
+                    'delta' => ['content' => 'Hello'],
+                ],
+            ],
+        ];
+        $chunk2 = [
+            'id' => 'chunk-tier-1',
+            'service_tier' => 'priority',
+            'choices' => [
+                [
+                    'index' => 0,
+                    'delta' => [],
+                    'finish_reason' => 'stop',
+                ],
+            ],
+            'usage' => [
+                'prompt_tokens' => 8,
+                'completion_tokens' => 3,
+                'total_tokens' => 11,
+                'cost' => 0.00025,
+            ],
+        ];
+
+        $streamContent = "data: " . json_encode($chunk1, JSON_THROW_ON_ERROR) . "\n\n" .
+            "data: " . json_encode($chunk2, JSON_THROW_ON_ERROR) . "\n\n" .
+            "data: [DONE]\n";
+
+        $response = new Response(200, ['Content-Type' => 'text/event-stream'], Utils::streamFor($streamContent));
+        $parser = new SseStreamParser();
+        $results = iterator_to_array($parser->parse($response));
+
+        $this->assertCount(2, $results);
+
+        $this->assertNull($results[0]->serviceTier);
+        $this->assertNull($results[0]->usage);
+
+        $this->assertSame('priority', $results[1]->serviceTier);
+        $this->assertNotNull($results[1]->usage);
+        $this->assertSame(11, $results[1]->usage->totalTokens);
+        $this->assertSame(0.00025, $results[1]->usage->cost);
+        $this->assertNull($results[1]->usage->serviceTier);
+    }
 }

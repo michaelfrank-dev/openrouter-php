@@ -26,6 +26,7 @@ final readonly class ChatCompletionResponse
      * @param Usage|null $usage
      * @param string|null $systemFingerprint
      * @param ResponseMetadata $metadata
+     * @param string|null $serviceTier
      */
     public function __construct(
         public string $id,
@@ -36,6 +37,7 @@ final readonly class ChatCompletionResponse
         public ?Usage $usage,
         public ?string $systemFingerprint,
         public ResponseMetadata $metadata,
+        public ?string $serviceTier = null,
     ) {
     }
 
@@ -62,6 +64,7 @@ final readonly class ChatCompletionResponse
         $created = $data['created'] ?? null;
         $model = $data['model'] ?? null;
         $systemFingerprint = $data['system_fingerprint'] ?? null;
+        $serviceTier = $data['service_tier'] ?? null;
 
         return new self(
             id: is_string($id) ? $id : '',
@@ -71,7 +74,8 @@ final readonly class ChatCompletionResponse
             choices: $choices,
             usage: isset($data['usage']) && is_array($data['usage']) ? Usage::fromArray($data['usage']) : null,
             systemFingerprint: is_string($systemFingerprint) ? $systemFingerprint : null,
-            metadata: $metadata ?? new ResponseMetadata()
+            metadata: $metadata ?? new ResponseMetadata(),
+            serviceTier: is_string($serviceTier) ? $serviceTier : null,
         );
     }
 

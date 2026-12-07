@@ -4,8 +4,9 @@ declare(strict_types=1);
 
 namespace MichaelFrank\OpenRouter\Responses\Streaming;
 
-use MichaelFrank\OpenRouter\Metadata\ResponseMetadata;
 use MichaelFrank\OpenRouter\Metadata\RateLimit;
+use MichaelFrank\OpenRouter\Metadata\ResponseMetadata;
+use MichaelFrank\OpenRouter\Responses\Usage;
 
 /**
  * Class CompletionStreamChunk
@@ -25,6 +26,8 @@ final readonly class CompletionStreamChunk
      * @param string|null $model
      * @param array<CompletionChoiceChunk> $choices
      * @param ResponseMetadata $metadata
+     * @param Usage|null $usage
+     * @param string|null $serviceTier
      */
     public function __construct(
         public ?string $id,
@@ -33,6 +36,8 @@ final readonly class CompletionStreamChunk
         public ?string $model,
         public array $choices,
         public ResponseMetadata $metadata,
+        public ?Usage $usage = null,
+        public ?string $serviceTier = null,
     ) {
     }
 
@@ -58,6 +63,7 @@ final readonly class CompletionStreamChunk
         $object = $data['object'] ?? null;
         $created = $data['created'] ?? null;
         $model = $data['model'] ?? null;
+        $serviceTier = $data['service_tier'] ?? null;
 
         return new self(
             id: is_string($id) ? $id : null,
@@ -65,7 +71,9 @@ final readonly class CompletionStreamChunk
             created: is_numeric($created) ? (int)$created : null,
             model: is_string($model) ? $model : null,
             choices: $choices,
-            metadata: $metadata ?? new ResponseMetadata()
+            metadata: $metadata ?? new ResponseMetadata(),
+            usage: isset($data['usage']) && is_array($data['usage']) ? Usage::fromArray($data['usage']) : null,
+            serviceTier: is_string($serviceTier) ? $serviceTier : null,
         );
     }
 

@@ -130,6 +130,19 @@ final readonly class RequestBuilder
     }
 
     /**
+     * Builds request to list endpoints for a model.
+     *
+     * @param string $author Model author/organization
+     * @param string $slug Model slug
+     * @return RequestInterface
+     */
+    public function buildModelEndpointsRequest(string $author, string $slug): RequestInterface
+    {
+        $path = 'models/' . rawurlencode($author) . '/' . rawurlencode($slug) . '/endpoints';
+        return $this->createRequest('GET', $path);
+    }
+
+    /**
      * Builds generation stats details request.
      *
      * @param string $id

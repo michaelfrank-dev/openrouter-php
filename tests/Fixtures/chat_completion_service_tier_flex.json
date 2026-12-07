@@ -1,0 +1,24 @@
+{
+  "id": "gen-flex-123456",
+  "object": "chat.completion",
+  "created": 1765000000,
+  "model": "openai/gpt-5-mini",
+  "service_tier": "flex",
+  "system_fingerprint": "fp_123abc",
+  "choices": [
+    {
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": "Served on flex tier."
+      },
+      "finish_reason": "stop"
+    }
+  ],
+  "usage": {
+    "prompt_tokens": 13,
+    "completion_tokens": 5,
+    "total_tokens": 18,
+    "cost": 0.00012
+  }
+}
