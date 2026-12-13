@@ -8,6 +8,7 @@ use GuzzleHttp\Psr7\Response;
 use Http\Discovery\Psr17FactoryDiscovery;
 use MichaelFrank\OpenRouter\Client\OpenRouter;
 use MichaelFrank\OpenRouter\Enums\BatchStatus;
+use MichaelFrank\OpenRouter\Exceptions\ApiRequestException;
 use MichaelFrank\OpenRouter\Requests\AudioSpeechRequest;
 use MichaelFrank\OpenRouter\Requests\AudioTranscriptionRequest;
 use MichaelFrank\OpenRouter\Requests\Batches\BatchCreateRequest;
@@ -23,6 +24,7 @@ use MichaelFrank\OpenRouter\Requests\Messages\UserMessage;
 use MichaelFrank\OpenRouter\Requests\ImageGenerationRequest;
 use MichaelFrank\OpenRouter\Requests\ModelListQuery;
 use MichaelFrank\OpenRouter\Requests\RerankRequest;
+use MichaelFrank\OpenRouter\Requests\Responses\ResponsesRequest;
 use MichaelFrank\OpenRouter\Requests\ServiceTier;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Client\ClientInterface;
@@ -1158,5 +1160,129 @@ final class SdkIntegrationTest extends TestCase
         $this->assertCount(2, $chunks);
         $this->assertSame('gryphe/mythomax-l2-13b', $chunks[0]->model);
         $this->assertSame('gryphe/mythomax-l2-13b', $chunks[1]->model);
+    }
+
+    public function testResponsesWithFallbackModelsIntegration(): void
+    {
+        $fixture = file_get_contents(__DIR__ . '/../Fixtures/responses_full.json');
+        $this->assertIsString($fixture);
+
+        $headers = [
+            'x-ratelimit-limit' => '200',
+            'x-ratelimit-remaining' => '195',
+            'x-ratelimit-reset' => '30',
+        ];
+        $response = new Response(200, $headers, $fixture);
+
+        /** @var \PHPUnit\Framework\MockObject\MockObject&ClientInterface $mock */
+        $mock = $this->clientMock;
+        $mock->expects($this->once())
+            ->method('sendRequest')
+            ->with($this->callback(function (\Psr\Http\Message\RequestInterface $request): bool {
+                $this->assertSame('POST', $request->getMethod());
+                $this->assertSame('/api/v1/responses', $request->getUri()->getPath());
+                $this->assertSame('Bearer sk-or-test-key', $request->getHeaderLine('Authorization'));
+                $this->assertSame('application/json', $request->getHeaderLine('Content-Type'));
+
+                $decoded = json_decode((string) $request->getBody(), true, 512, JSON_THROW_ON_ERROR);
+                $this->assertIsArray($decoded);
+                $this->assertSame('~openai/gpt-sol-latest', $decoded['model'] ?? null);
+                $this->assertSame(['anthropic/claude-sonnet-4'], $decoded['models'] ?? null);
+                $this->assertSame('What is the weather in Recife?', $decoded['input'] ?? null);
+                $this->assertArrayNotHasKey('stream', $decoded);
+
+                return true;
+            }))
+            ->willReturn($response);
+
+        $client = $this->getClient();
+        $request = (new ResponsesRequest(
+            model: '~openai/gpt-sol-latest',
+            input: 'What is the weather in Recife?',
+        ))->withFallbackModels(['anthropic/claude-sonnet-4']);
+
+        $responsesResponse = $client->responses($request);
+
+        $this->assertSame('resp_full_002', $responsesResponse->id);
+        $this->assertSame('anthropic/claude-sonnet-4', $responsesResponse->model);
+        $this->assertSame('The weather in Recife is sunny.', $responsesResponse->getOutputText());
+        $this->assertSame(200, $responsesResponse->metadata->rateLimit->limit);
+        $this->assertSame(195, $responsesResponse->metadata->rateLimit->remaining);
+    }
+
+    public function testStreamResponsesForcesStreamFlagAndYieldsEventsIntegration(): void
+    {
+        $sse = file_get_contents(__DIR__ . '/../Fixtures/responses_stream.sse');
+        $this->assertIsString($sse);
+
+        $response = new Response(200, ['Content-Type' => 'text/event-stream'], $sse);
+
+        /** @var \PHPUnit\Framework\MockObject\MockObject&ClientInterface $mock */
+        $mock = $this->clientMock;
+        $mock->expects($this->once())
+            ->method('sendRequest')
+            ->with($this->callback(function (\Psr\Http\Message\RequestInterface $request): bool {
+                $this->assertSame('POST', $request->getMethod());
+                $this->assertSame('/api/v1/responses', $request->getUri()->getPath());
+
+                $decoded = json_decode((string) $request->getBody(), true, 512, JSON_THROW_ON_ERROR);
+                $this->assertIsArray($decoded);
+                $this->assertTrue($decoded['stream'] ?? false);
+                $this->assertSame(['openai/gpt-4o-mini', 'anthropic/claude-haiku-4'], $decoded['models'] ?? null);
+
+                return true;
+            }))
+            ->willReturn($response);
+
+        $client = $this->getClient();
+        $request = ResponsesRequest::fromModels(
+            models: ['openai/gpt-4o-mini', 'anthropic/claude-haiku-4'],
+            input: 'Say hello world!',
+            stream: false,
+        );
+
+        $events = iterator_to_array($client->streamResponses($request));
+
+        $this->assertCount(5, $events);
+        $this->assertSame('response.created', $events[0]->type);
+        $this->assertSame('Hello', $events[1]->delta);
+        $this->assertSame(' world!', $events[2]->delta);
+        $this->assertSame('response.completed', $events[4]->type);
+        $this->assertSame('Hello world!', $events[4]->response?->getOutputText());
+    }
+
+    public function testResponsesHttpErrorMapsToApiRequestExceptionIntegration(): void
+    {
+        $errorBody = json_encode([
+            'error' => [
+                'message' => 'Invalid request payload',
+                'code' => 400,
+            ],
+        ], JSON_THROW_ON_ERROR);
+
+        $response = new Response(400, ['x-generation-id' => 'req-err-400'], $errorBody);
+
+        /** @var \PHPUnit\Framework\MockObject\MockObject&ClientInterface $mock */
+        $mock = $this->clientMock;
+        $mock->expects($this->once())
+            ->method('sendRequest')
+            ->willReturn($response);
+
+        $client = $this->getClient();
+        $request = new ResponsesRequest(
+            model: 'openai/gpt-4o-mini',
+            input: 'Hello',
+        );
+
+        try {
+            $client->responses($request);
+            $this->fail('Expected ApiRequestException was not thrown.');
+        } catch (ApiRequestException $e) {
+            $this->assertSame(400, $e->getStatusCode());
+            $this->assertSame($errorBody, $e->getResponseBody());
+            $metadata = $e->getMetadata();
+            $this->assertNotNull($metadata);
+            $this->assertSame('req-err-400', $metadata->requestId);
+        }
     }
 }

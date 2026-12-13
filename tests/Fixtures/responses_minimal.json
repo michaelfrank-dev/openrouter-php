@@ -1,0 +1,20 @@
+{
+  "id": "resp_min_001",
+  "object": "response",
+  "model": "openai/gpt-4o-mini",
+  "output": [
+    {
+      "type": "message",
+      "id": "msg_min_001",
+      "status": "completed",
+      "role": "assistant",
+      "content": [
+        {
+          "type": "output_text",
+          "text": "Hello from Responses API!"
+        }
+      ]
+    }
+  ],
+  "error": null
+}

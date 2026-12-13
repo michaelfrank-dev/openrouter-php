@@ -1,0 +1,83 @@
+{
+  "id": "resp_full_002",
+  "object": "response",
+  "created_at": 1750000123,
+  "status": "completed",
+  "model": "anthropic/claude-sonnet-4",
+  "service_tier": "priority",
+  "output": [
+    {
+      "type": "reasoning",
+      "id": "rs_001",
+      "status": "completed",
+      "summary": [
+        {
+          "type": "summary_text",
+          "text": "Checking weather before answering."
+        }
+      ]
+    },
+    {
+      "type": "function_call",
+      "id": "fc_001",
+      "status": "completed",
+      "call_id": "call_weather_123",
+      "name": "get_weather",
+      "arguments": "{\"city\":\"Recife\"}"
+    },
+    {
+      "type": "message",
+      "id": "msg_first_001",
+      "status": "completed",
+      "role": "assistant",
+      "content": [
+        {
+          "type": "output_text",
+          "text": "Intermediate note."
+        }
+      ]
+    },
+    {
+      "type": "message",
+      "id": "msg_final_002",
+      "status": "completed",
+      "role": "assistant",
+      "content": [
+        {
+          "type": "output_text",
+          "text": "The weather in Recife ",
+          "annotations": [
+            {
+              "type": "url_citation",
+              "url": "https://example.com/weather",
+              "title": "Weather Report"
+            }
+          ]
+        },
+        {
+          "type": "refusal",
+          "refusal": null
+        },
+        {
+          "type": "output_text",
+          "text": "is sunny.",
+          "annotations": []
+        }
+      ]
+    }
+  ],
+  "usage": {
+    "input_tokens": 42,
+    "output_tokens": 18,
+    "total_tokens": 60,
+    "cost": 0.00045,
+    "input_tokens_details": {
+      "cached_tokens": 10
+    },
+    "output_tokens_details": {
+      "reasoning_tokens": 5
+    }
+  },
+  "error": null,
+  "incomplete_details": null
+}

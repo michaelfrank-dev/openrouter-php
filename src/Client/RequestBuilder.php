@@ -17,6 +17,7 @@ use MichaelFrank\OpenRouter\Requests\EmbeddingRequest;
 use MichaelFrank\OpenRouter\Requests\ImageGenerationRequest;
 use MichaelFrank\OpenRouter\Requests\ModelListQuery;
 use MichaelFrank\OpenRouter\Requests\RerankRequest;
+use MichaelFrank\OpenRouter\Requests\Responses\ResponsesRequest;
 
 /**
  * Class RequestBuilder
@@ -98,6 +99,17 @@ final readonly class RequestBuilder
     public function buildCompletionRequest(CompletionRequest $request): RequestInterface
     {
         return $this->createRequest('POST', 'chat/completions', $request->toArray());
+    }
+
+    /**
+     * Builds OpenRouter Responses API request.
+     *
+     * @param ResponsesRequest $request
+     * @return RequestInterface
+     */
+    public function buildResponsesRequest(ResponsesRequest $request): RequestInterface
+    {
+        return $this->createRequest('POST', 'responses', $request->toArray());
     }
 
     /**

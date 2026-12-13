@@ -21,6 +21,7 @@ This is an *unofficial*, community-maintained PHP SDK for the OpenRouter API. It
 > [!NOTE]
 > This SDK does not yet have all OpenRouter endpoints and options implemented. Currently implemented features and endpoints include:
 > - **Chat Completions:** Standard completions (`completions`) and real-time SSE streaming (`streamCompletions`).
+> - **Responses API:** Stateless responses (`responses`) and event-based SSE streaming (`streamResponses`) with model fallbacks, reasoning, structured outputs, and server/client tools.
 > - **Provider Routing & Fallbacks:** Model fallbacks, provider sorting (price, throughput, latency), percentile cutoffs, max pricing, and service tier selection (`ServiceTier`).
 > - **Server-Side Tools:** Model-driven Web Search (`OpenRouterWebSearchTool`), Web Fetch (`OpenRouterWebFetchTool`), Image Generation (`OpenRouterImageGenerationTool`), and SpaceXAI X Search (`SpaceXXSearchTool`).
 > - **Routing-Level Grounding & Filters:** Model-agnostic web search options (`WebSearchOptions`) and X/Twitter search filtering (`XSearchFilter`).
@@ -149,6 +150,38 @@ echo $response->getFirstChoice()?->message->content;
 > - **Pricing & `:free` models:** Requests are billed using the model that ultimately served the response (`$response->model`). If a `:free` model is followed by a paid model and OpenRouter falls back to the paid model, you are billed at the paid model's rate. To keep a request free, list only `:free` models.
 > - **Model fallbacks vs. provider fallbacks:** `models` / `withFallbackModels()` fails over across **different models**, whereas `ProviderPreferences::$allowFallbacks` controls failover across **upstream providers** serving the same model.
 > - **Server-side limits & ID validation:** OpenRouter currently accepts **at most 3 items** in the `models` array and validates that every listed model ID exists in its catalog before routing. Exceeding 3 items or passing an unknown model ID returns HTTP 400 (`ApiRequestException`) rather than triggering failover. The SDK intentionally leaves the item-count limit to the server so future limit increases work without an SDK upgrade.
+
+### Responses API (`POST /responses`)
+
+The stateless OpenRouter Responses API supports single-model and ordered fallback routing, instructions, reasoning, structured outputs, server/client tools, and event-based SSE streaming:
+
+```php
+use MichaelFrank\OpenRouter\Requests\Responses\ResponsesRequest;
+
+// Standard call with primary model + ordered fallback models
+$request = (new ResponsesRequest(
+    model: '~openai/gpt-mini-latest',
+    input: 'Summarize the benefits of PSR-18 HTTP clients in 2 sentences.',
+    instructions: 'Be concise and technical.',
+    maxOutputTokens: 200,
+))->withFallbackModels(['~anthropic/claude-haiku-latest']);
+
+$response = $client->responses($request);
+echo 'Served by: ' . $response->model . "\n";
+echo $response->getOutputText() ?? '';
+
+// Or use an ordered models list directly:
+// $request = ResponsesRequest::fromModels(['~openai/gpt-mini-latest', '~anthropic/claude-haiku-latest'], 'Hello!');
+
+// Streaming Responses API events (SSE)
+foreach ($client->streamResponses($request) as $event) {
+    if ($event->type === 'response.output_text.delta' && $event->delta !== null) {
+        echo $event->delta;
+    } elseif ($event->type === 'response.completed' && $event->response !== null) {
+        echo "\nTokens: " . ($event->response->usage?->totalTokens ?? 0) . "\n";
+    }
+}
+```
 
 ### Service Tiers (Cost & Latency Tradeoffs)
 

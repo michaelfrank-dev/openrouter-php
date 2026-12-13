@@ -17,6 +17,7 @@ use MichaelFrank\OpenRouter\Exceptions\NetworkException;
 use MichaelFrank\OpenRouter\Exceptions\ValidationException;
 use MichaelFrank\OpenRouter\Http\ImageSseStreamParser;
 use MichaelFrank\OpenRouter\Http\JsonResponseValidator;
+use MichaelFrank\OpenRouter\Http\ResponseSseStreamParser;
 use MichaelFrank\OpenRouter\Http\SseStreamParser;
 use MichaelFrank\OpenRouter\Metadata\ResponseMetadata;
 use MichaelFrank\OpenRouter\Requests\AudioSpeechRequest;
@@ -28,6 +29,7 @@ use MichaelFrank\OpenRouter\Requests\EmbeddingRequest;
 use MichaelFrank\OpenRouter\Requests\ImageGenerationRequest;
 use MichaelFrank\OpenRouter\Requests\ModelListQuery;
 use MichaelFrank\OpenRouter\Requests\RerankRequest;
+use MichaelFrank\OpenRouter\Requests\Responses\ResponsesRequest;
 use MichaelFrank\OpenRouter\Responses\AudioSpeechResponse;
 use MichaelFrank\OpenRouter\Responses\AudioTranscriptionResponse;
 use MichaelFrank\OpenRouter\Responses\Batches\BatchDeletionResponse;
@@ -44,6 +46,7 @@ use MichaelFrank\OpenRouter\Responses\ImageStreamingResponse;
 use MichaelFrank\OpenRouter\Responses\ModelEndpointsResponse;
 use MichaelFrank\OpenRouter\Responses\ModelListResponse;
 use MichaelFrank\OpenRouter\Responses\RerankResponse;
+use MichaelFrank\OpenRouter\Responses\Responses\ResponsesResponse;
 
 /**
  * Class OpenRouter
@@ -164,6 +167,34 @@ final class OpenRouter implements OpenRouterInterface
         $response = $this->sendRequest($psrRequest);
 
         $parser = new SseStreamParser();
+        yield from $parser->parse($response);
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function responses(ResponsesRequest $request): ResponsesResponse
+    {
+        $psrRequest = $this->requestBuilder->buildResponsesRequest($request);
+        $response = $this->sendRequest($psrRequest);
+
+        $validator = new JsonResponseValidator();
+        $payload = $validator->decode($response);
+
+        return ResponsesResponse::fromArray($payload, ResponseMetadata::fromResponse($response));
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function streamResponses(ResponsesRequest $request): \Generator
+    {
+        $streamRequest = $request->withStream(true);
+
+        $psrRequest = $this->requestBuilder->buildResponsesRequest($streamRequest);
+        $response = $this->sendRequest($psrRequest);
+
+        $parser = new ResponseSseStreamParser();
         yield from $parser->parse($response);
     }
 

@@ -32,6 +32,24 @@ interface OpenRouterInterface
     public function streamCompletions(\MichaelFrank\OpenRouter\Requests\CompletionRequest $request): \Generator;
 
     /**
+     * Creates a model response via the stateless OpenRouter Responses API.
+     *
+     * @param \MichaelFrank\OpenRouter\Requests\Responses\ResponsesRequest $request
+     * @return \MichaelFrank\OpenRouter\Responses\Responses\ResponsesResponse
+     * @throws \MichaelFrank\OpenRouter\Exceptions\OpenRouterException
+     */
+    public function responses(\MichaelFrank\OpenRouter\Requests\Responses\ResponsesRequest $request): \MichaelFrank\OpenRouter\Responses\Responses\ResponsesResponse;
+
+    /**
+     * Creates a streaming model response via the OpenRouter Responses API, yielding SSE events.
+     *
+     * @param \MichaelFrank\OpenRouter\Requests\Responses\ResponsesRequest $request
+     * @return \Generator<int, \MichaelFrank\OpenRouter\Responses\Responses\ResponseStreamEvent>
+     * @throws \MichaelFrank\OpenRouter\Exceptions\OpenRouterException
+     */
+    public function streamResponses(\MichaelFrank\OpenRouter\Requests\Responses\ResponsesRequest $request): \Generator;
+
+    /**
      * Generates text embeddings for the input.
      *
      * @param \MichaelFrank\OpenRouter\Requests\EmbeddingRequest $request
