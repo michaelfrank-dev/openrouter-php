@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MichaelFrank\OpenRouter\Responses;
 
 use MichaelFrank\OpenRouter\Metadata\ResponseMetadata;
+use MichaelFrank\OpenRouter\Support\PayloadNormalizer;
 
 /**
  * Class ImageModelEndpointsResponse
@@ -42,8 +43,9 @@ final readonly class ImageModelEndpointsResponse
         $endpoints = [];
         if (isset($data['endpoints']) && is_array($data['endpoints'])) {
             foreach ($data['endpoints'] as $endpointData) {
-                if (is_array($endpointData)) {
-                    $endpoints[] = ImageEndpoint::fromArray($endpointData);
+                $normalizedEndpoint = PayloadNormalizer::asStringKeyedArray($endpointData);
+                if ($normalizedEndpoint !== null) {
+                    $endpoints[] = ImageEndpoint::fromArray($normalizedEndpoint);
                 }
             }
         }

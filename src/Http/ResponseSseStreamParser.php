@@ -8,6 +8,7 @@ use MichaelFrank\OpenRouter\Exceptions\ApiResponseException;
 use MichaelFrank\OpenRouter\Exceptions\NetworkException;
 use MichaelFrank\OpenRouter\Metadata\ResponseMetadata;
 use MichaelFrank\OpenRouter\Responses\Responses\ResponseStreamEvent;
+use MichaelFrank\OpenRouter\Support\PayloadNormalizer;
 
 /**
  * Class ResponseSseStreamParser
@@ -64,7 +65,7 @@ final class ResponseSseStreamParser
 
             if (is_array($payload) && array_key_exists('error', $payload) && $payload['error'] !== null) {
                 throw new ApiResponseException(
-                    $this->extractErrorMessage($payload['error'], 'Unknown API error'),
+                    PayloadNormalizer::extractErrorMessage($payload['error'], 'Unknown API error'),
                     $bodyContent,
                     $metadata
                 );
@@ -175,33 +176,12 @@ final class ResponseSseStreamParser
 
         if (!isset($payload['type']) && array_key_exists('error', $payload) && $payload['error'] !== null) {
             throw new ApiResponseException(
-                $this->extractErrorMessage($payload['error'], 'Unknown stream error'),
+                PayloadNormalizer::extractErrorMessage($payload['error'], 'Unknown stream error'),
                 $data,
                 $metadata
             );
         }
 
         return ResponseStreamEvent::fromArray($payload, $metadata, $currentEventType);
-    }
-
-    /**
-     * Extracts a human-readable error message from a raw API error value.
-     *
-     * @param mixed $errorObj
-     * @param string $default
-     * @return string
-     */
-    private function extractErrorMessage(mixed $errorObj, string $default): string
-    {
-        if (is_array($errorObj)) {
-            $message = $errorObj['message'] ?? $errorObj['code'] ?? $default;
-            return is_scalar($message) ? (string)$message : $default;
-        }
-
-        if (is_string($errorObj) && $errorObj !== '') {
-            return $errorObj;
-        }
-
-        return $default;
     }
 }

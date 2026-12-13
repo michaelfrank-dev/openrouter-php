@@ -117,4 +117,24 @@ final class CreditsResponseTest extends TestCase
         $this->assertNull($credits->creditsUsed);
         $this->assertNull($credits->creditsRemaining);
     }
+
+    /**
+     * Test that non-numeric credit fields are ignored safely without casting errors.
+     *
+     * @return void
+     */
+    public function testIgnoresNonNumericCreditValues(): void
+    {
+        $credits = CreditsResponse::fromArray([
+            'data' => [
+                'total_credits' => 'not-a-number',
+                'total_usage' => ['bad'],
+                'credits_remaining' => false,
+            ],
+        ]);
+
+        $this->assertNull($credits->creditsPurchased);
+        $this->assertNull($credits->creditsUsed);
+        $this->assertNull($credits->creditsRemaining);
+    }
 }

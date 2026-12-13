@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MichaelFrank\OpenRouter\Responses;
 
+use MichaelFrank\OpenRouter\Support\PayloadNormalizer;
+
 /**
  * Class ImageEndpoint
  *
@@ -43,15 +45,14 @@ final readonly class ImageEndpoint
      */
     public static function fromArray(array $data): self
     {
-        $passthroughs = isset($data['allowed_passthrough_parameters']) && is_array($data['allowed_passthrough_parameters'])
-            ? array_map('strval', $data['allowed_passthrough_parameters'])
-            : [];
+        $passthroughs = PayloadNormalizer::asScalarStringList($data['allowed_passthrough_parameters'] ?? null) ?? [];
 
         $pricing = [];
         if (isset($data['pricing']) && is_array($data['pricing'])) {
             foreach ($data['pricing'] as $pricingData) {
-                if (is_array($pricingData)) {
-                    $pricing[] = ImagePricingEntry::fromArray($pricingData);
+                $normalizedPricing = PayloadNormalizer::asStringKeyedArray($pricingData);
+                if ($normalizedPricing !== null) {
+                    $pricing[] = ImagePricingEntry::fromArray($normalizedPricing);
                 }
             }
         }
@@ -63,8 +64,9 @@ final readonly class ImageEndpoint
         $params = [];
         if (isset($data['supported_parameters']) && is_array($data['supported_parameters'])) {
             foreach ($data['supported_parameters'] as $key => $paramData) {
-                if (is_array($paramData)) {
-                    $params[(string)$key] = CapabilityDescriptor::fromArray($paramData);
+                $normalizedParam = PayloadNormalizer::asStringKeyedArray($paramData);
+                if ($normalizedParam !== null) {
+                    $params[(string)$key] = CapabilityDescriptor::fromArray($normalizedParam);
                 }
             }
         }

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MichaelFrank\OpenRouter\Responses\Batches;
 
+use MichaelFrank\OpenRouter\Support\PayloadNormalizer;
+
 /**
  * Class BatchDeletionDetails
  *
@@ -34,11 +36,12 @@ final readonly class BatchDeletionDetails
     public static function fromArray(array $data): self
     {
         $openrouter = $data['openrouter'] ?? null;
+        $upstreamData = PayloadNormalizer::asStringKeyedArray($data['upstream'] ?? null);
 
         return new self(
             openrouter: is_string($openrouter) ? $openrouter : 'deleted',
-            upstream: isset($data['upstream']) && is_array($data['upstream'])
-                ? BatchUpstreamDeletionDetails::fromArray($data['upstream'])
+            upstream: $upstreamData !== null
+                ? BatchUpstreamDeletionDetails::fromArray($upstreamData)
                 : null,
         );
     }

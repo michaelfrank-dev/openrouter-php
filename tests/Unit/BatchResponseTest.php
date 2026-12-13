@@ -9,6 +9,7 @@ use MichaelFrank\OpenRouter\Metadata\ResponseMetadata;
 use MichaelFrank\OpenRouter\Responses\Batches\BatchDeletionResponse;
 use MichaelFrank\OpenRouter\Responses\Batches\BatchListResponse;
 use MichaelFrank\OpenRouter\Responses\Batches\BatchResponse;
+use MichaelFrank\OpenRouter\Responses\Batches\BatchResultResponse;
 use PHPUnit\Framework\TestCase;
 
 final class BatchResponseTest extends TestCase
@@ -241,5 +242,23 @@ final class BatchResponseTest extends TestCase
         $this->assertSame('batch_del_456', $response->id);
         $this->assertSame('deleted', $response->deletion->openrouter);
         $this->assertNull($response->deletion->upstream);
+    }
+
+    public function testBatchResultResponseHandlesNonArrayBodyAndNumericKeys(): void
+    {
+        $nonArray = BatchResultResponse::fromArray([
+            'status_code' => 200,
+            'request_id' => 'req-1',
+            'body' => 'not-an-array',
+        ]);
+        $this->assertSame([], $nonArray->body);
+
+        $numericKeys = BatchResultResponse::fromArray([
+            'status_code' => 200,
+            'request_id' => 'req-2',
+            'body' => [0 => 'zero', 'ok' => true],
+        ]);
+        $this->assertSame(['zero', true], array_values($numericKeys->body));
+        $this->assertTrue($numericKeys->body['ok'] ?? null);
     }
 }

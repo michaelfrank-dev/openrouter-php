@@ -6,6 +6,7 @@ namespace MichaelFrank\OpenRouter\Responses;
 
 use MichaelFrank\OpenRouter\Enums\MessageRole;
 use MichaelFrank\OpenRouter\Responses\Reasoning\ReasoningDetail;
+use MichaelFrank\OpenRouter\Support\PayloadNormalizer;
 
 /**
  * Class ChatMessage
@@ -49,8 +50,9 @@ final readonly class ChatMessage
         $toolCalls = [];
         if (isset($data['tool_calls']) && is_array($data['tool_calls'])) {
             foreach ($data['tool_calls'] as $tc) {
-                if (is_array($tc)) {
-                    $toolCalls[] = ToolCall::fromArray($tc);
+                $tcData = PayloadNormalizer::asStringKeyedArray($tc);
+                if ($tcData !== null) {
+                    $toolCalls[] = ToolCall::fromArray($tcData);
                 }
             }
         }
@@ -58,8 +60,9 @@ final readonly class ChatMessage
         $reasoningDetails = [];
         if (isset($data['reasoning_details']) && is_array($data['reasoning_details'])) {
             foreach ($data['reasoning_details'] as $rd) {
-                if (is_array($rd)) {
-                    $reasoningDetails[] = ReasoningDetail::fromArray($rd);
+                $rdData = PayloadNormalizer::asStringKeyedArray($rd);
+                if ($rdData !== null) {
+                    $reasoningDetails[] = ReasoningDetail::fromArray($rdData);
                 }
             }
         }

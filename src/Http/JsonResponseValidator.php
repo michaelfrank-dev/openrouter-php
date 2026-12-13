@@ -6,6 +6,7 @@ namespace MichaelFrank\OpenRouter\Http;
 
 use MichaelFrank\OpenRouter\Exceptions\ApiResponseException;
 use MichaelFrank\OpenRouter\Metadata\ResponseMetadata;
+use MichaelFrank\OpenRouter\Support\PayloadNormalizer;
 
 /**
  * Class JsonResponseValidator
@@ -51,23 +52,14 @@ final class JsonResponseValidator
 
         if (array_key_exists('error', $data) && $data['error'] !== null) {
             $metadata = ResponseMetadata::fromResponse($response);
-            $errorObj = $data['error'];
-            $message = 'API Error';
 
-            if (is_array($errorObj)) {
-                $message = (string)($errorObj['message'] ?? $errorObj['code'] ?? 'Unknown API Error');
-            } elseif (is_string($errorObj)) {
-                $message = $errorObj;
-            }
-
-            throw new ApiResponseException($message, $body, $metadata);
+            throw new ApiResponseException(
+                PayloadNormalizer::extractErrorMessage($data['error'], 'Unknown API Error'),
+                $body,
+                $metadata
+            );
         }
 
-        $result = [];
-        foreach ($data as $k => $v) {
-            $result[(string)$k] = $v;
-        }
-
-        return $result;
+        return PayloadNormalizer::asStringKeyedArray($data) ?? [];
     }
 }

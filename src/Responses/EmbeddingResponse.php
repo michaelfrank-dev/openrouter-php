@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MichaelFrank\OpenRouter\Responses;
 
 use MichaelFrank\OpenRouter\Metadata\ResponseMetadata;
+use MichaelFrank\OpenRouter\Support\PayloadNormalizer;
 
 /**
  * Class EmbeddingResponse
@@ -47,8 +48,9 @@ final readonly class EmbeddingResponse
         $infos = [];
         if (isset($data['data']) && is_array($data['data'])) {
             foreach ($data['data'] as $item) {
-                if (is_array($item)) {
-                    $infos[] = EmbeddingInfo::fromArray($item);
+                $itemData = PayloadNormalizer::asStringKeyedArray($item);
+                if ($itemData !== null) {
+                    $infos[] = EmbeddingInfo::fromArray($itemData);
                 }
             }
         }
@@ -62,7 +64,7 @@ final readonly class EmbeddingResponse
             object: is_string($object) ? $object : '',
             model: is_string($model) ? $model : '',
             data: $infos,
-            usage: isset($data['usage']) && is_array($data['usage']) ? $data['usage'] : null,
+            usage: PayloadNormalizer::asStringIntArray($data['usage'] ?? null),
             metadata: $metadata ?? new ResponseMetadata()
         );
     }

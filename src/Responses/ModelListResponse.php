@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MichaelFrank\OpenRouter\Responses;
 
 use MichaelFrank\OpenRouter\Metadata\ResponseMetadata;
+use MichaelFrank\OpenRouter\Support\PayloadNormalizer;
 
 /**
  * Class ModelListResponse
@@ -41,8 +42,9 @@ final readonly class ModelListResponse
         $infos = [];
         if (isset($data['data']) && is_array($data['data'])) {
             foreach ($data['data'] as $item) {
-                if (is_array($item)) {
-                    $infos[] = ModelInfo::fromArray($item);
+                $itemData = PayloadNormalizer::asStringKeyedArray($item);
+                if ($itemData !== null) {
+                    $infos[] = ModelInfo::fromArray($itemData);
                 }
             }
         }

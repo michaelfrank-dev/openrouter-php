@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MichaelFrank\OpenRouter\Responses\Batches;
 
+use MichaelFrank\OpenRouter\Support\PayloadNormalizer;
+
 /**
  * Class BatchResultItem
  *
@@ -40,15 +42,15 @@ final readonly class BatchResultItem
         $id = $data['id'] ?? null;
         $customId = $data['custom_id'] ?? null;
 
+        $responseData = PayloadNormalizer::asStringKeyedArray($data['response'] ?? null);
+
         return new self(
             id: is_string($id) ? $id : '',
             customId: is_string($customId) ? $customId : '',
-            response: isset($data['response']) && is_array($data['response'])
-                ? BatchResultResponse::fromArray($data['response'])
+            response: $responseData !== null
+                ? BatchResultResponse::fromArray($responseData)
                 : null,
-            error: isset($data['error']) && is_array($data['error'])
-                ? $data['error']
-                : null,
+            error: PayloadNormalizer::asStringKeyedArray($data['error'] ?? null),
         );
     }
 }

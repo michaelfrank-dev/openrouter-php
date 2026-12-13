@@ -261,7 +261,7 @@ final class AnthropicMessageRequestTest extends TestCase
     public function testThrowsWhenFallbackEntryHasInvalidType(): void
     {
         /** @var array<AnthropicFallback|string> $invalidFallbacks */
-        $invalidFallbacks = [123];
+        $invalidFallbacks = json_decode('[123]', true, 512, JSON_THROW_ON_ERROR);
 
         $this->expectException(ValidationException::class);
 

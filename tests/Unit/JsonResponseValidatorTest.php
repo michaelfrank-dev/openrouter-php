@@ -65,4 +65,22 @@ final class JsonResponseValidatorTest extends TestCase
 
         $this->assertSame(['id' => 'batch_123', 'error' => null], $data);
     }
+
+    public function testDecodeInBodyErrorWithNonStringMessageFallsBackGracefully(): void
+    {
+        $body = json_encode([
+            'error' => [
+                'message' => ['nested' => 'error'],
+                'code' => 502,
+            ],
+        ]);
+        $this->assertIsString($body);
+
+        $response = new Response(200, [], $body);
+        $validator = new JsonResponseValidator();
+
+        $this->expectException(ApiResponseException::class);
+        $this->expectExceptionMessage('Unknown API Error');
+        $validator->decode($response);
+    }
 }

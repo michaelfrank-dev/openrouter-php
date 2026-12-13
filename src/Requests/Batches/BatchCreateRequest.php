@@ -46,7 +46,19 @@ final readonly class BatchCreateRequest implements \JsonSerializable
             throw new ValidationException('Batch requests array cannot be empty.');
         }
 
-        foreach ($this->requests as $index => $request) {
+        self::validateRequests($this->requests);
+    }
+
+    /**
+     * Validates that all entries in the requests array are BatchItem instances at runtime.
+     *
+     * @param array<mixed> $requests
+     * @return void
+     * @throws ValidationException
+     */
+    private static function validateRequests(array $requests): void
+    {
+        foreach ($requests as $index => $request) {
             if (!$request instanceof BatchItem) {
                 throw new ValidationException(
                     "Item at index {$index} must be an instance of " . BatchItem::class

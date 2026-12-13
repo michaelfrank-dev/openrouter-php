@@ -6,6 +6,7 @@ namespace MichaelFrank\OpenRouter\Responses\Streaming;
 
 use MichaelFrank\OpenRouter\Enums\FinishReason;
 use MichaelFrank\OpenRouter\Responses\ChoiceError;
+use MichaelFrank\OpenRouter\Support\PayloadNormalizer;
 
 /**
  * Class CompletionChoiceChunk
@@ -46,14 +47,17 @@ final readonly class CompletionChoiceChunk
         $finish = $data['finish_reason'] ?? null;
         $native = $data['native_finish_reason'] ?? null;
 
+        $deltaData = PayloadNormalizer::asStringKeyedArray($data['delta'] ?? null);
+        $errorData = PayloadNormalizer::asStringKeyedArray($data['error'] ?? null);
+
         return new self(
             index: is_numeric($index) ? (int)$index : null,
-            delta: isset($data['delta']) && is_array($data['delta'])
-                ? ChatMessageChunk::fromArray($data['delta'])
+            delta: $deltaData !== null
+                ? ChatMessageChunk::fromArray($deltaData)
                 : null,
             finishReason: is_string($finish) ? FinishReason::fromString($finish) : null,
             nativeFinishReason: is_string($native) ? $native : null,
-            error: isset($data['error']) && is_array($data['error']) ? ChoiceError::fromArray($data['error']) : null
+            error: $errorData !== null ? ChoiceError::fromArray($errorData) : null
         );
     }
 }

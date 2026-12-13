@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MichaelFrank\OpenRouter\Responses;
 
 use MichaelFrank\OpenRouter\Metadata\ResponseMetadata;
+use MichaelFrank\OpenRouter\Support\PayloadNormalizer;
 
 /**
  * Class ImageGenerationResponse
@@ -46,15 +47,17 @@ final readonly class ImageGenerationResponse
         $data = [];
         if (isset($payload['data']) && is_array($payload['data'])) {
             foreach ($payload['data'] as $item) {
-                if (is_array($item)) {
-                    $data[] = ImageGenerationData::fromArray($item);
+                $itemData = PayloadNormalizer::asStringKeyedArray($item);
+                if ($itemData !== null) {
+                    $data[] = ImageGenerationData::fromArray($itemData);
                 }
             }
         }
 
         $usage = null;
-        if (isset($payload['usage']) && is_array($payload['usage'])) {
-            $usage = Usage::fromArray($payload['usage']);
+        $usageData = PayloadNormalizer::asStringKeyedArray($payload['usage'] ?? null);
+        if ($usageData !== null) {
+            $usage = Usage::fromArray($usageData);
         }
 
         return new self(

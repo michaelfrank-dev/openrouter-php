@@ -6,6 +6,7 @@ namespace MichaelFrank\OpenRouter\Responses\Batches;
 
 use MichaelFrank\OpenRouter\Enums\BatchStatus;
 use MichaelFrank\OpenRouter\Metadata\ResponseMetadata;
+use MichaelFrank\OpenRouter\Support\PayloadNormalizer;
 
 /**
  * Class BatchResponse
@@ -90,25 +91,28 @@ final readonly class BatchResponse
         $statusStr = $data['status'] ?? null;
         $status = is_string($statusStr) ? BatchStatus::fromString($statusStr) : BatchStatus::Unknown;
 
-        $requestCounts = isset($data['request_counts']) && is_array($data['request_counts'])
-            ? BatchRequestCounts::fromArray($data['request_counts'])
+        $requestCountsData = PayloadNormalizer::asStringKeyedArray($data['request_counts'] ?? null);
+        $requestCounts = $requestCountsData !== null
+            ? BatchRequestCounts::fromArray($requestCountsData)
             : null;
 
-        $usage = isset($data['usage']) && is_array($data['usage'])
-            ? BatchUsage::fromArray($data['usage'])
+        $usageData = PayloadNormalizer::asStringKeyedArray($data['usage'] ?? null);
+        $usage = $usageData !== null
+            ? BatchUsage::fromArray($usageData)
             : null;
 
         $results = null;
         if (isset($data['results']) && is_array($data['results'])) {
             $results = [];
             foreach ($data['results'] as $item) {
-                if (is_array($item)) {
-                    $results[] = BatchResultItem::fromArray($item);
+                $itemData = PayloadNormalizer::asStringKeyedArray($item);
+                if ($itemData !== null) {
+                    $results[] = BatchResultItem::fromArray($itemData);
                 }
             }
         }
 
-        $error = isset($data['error']) && is_array($data['error']) ? $data['error'] : null;
+        $error = PayloadNormalizer::asStringKeyedArray($data['error'] ?? null);
 
         $id = $data['id'] ?? null;
         $object = $data['object'] ?? null;

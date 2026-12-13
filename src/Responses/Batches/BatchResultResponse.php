@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MichaelFrank\OpenRouter\Responses\Batches;
 
+use MichaelFrank\OpenRouter\Support\PayloadNormalizer;
+
 /**
  * Class BatchResultResponse
  *
@@ -41,7 +43,7 @@ final readonly class BatchResultResponse
         return new self(
             statusCode: is_numeric($statusCode) ? (int) $statusCode : 200,
             requestId: is_string($requestId) ? $requestId : null,
-            body: is_array($data['body'] ?? null) ? $data['body'] : [],
+            body: PayloadNormalizer::asStringKeyedArray($data['body'] ?? null) ?? [],
         );
     }
 }

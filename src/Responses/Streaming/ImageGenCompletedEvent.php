@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MichaelFrank\OpenRouter\Responses\Streaming;
 
 use MichaelFrank\OpenRouter\Responses\Usage;
+use MichaelFrank\OpenRouter\Support\PayloadNormalizer;
 
 /**
  * Class ImageGenCompletedEvent
@@ -52,18 +53,20 @@ final readonly class ImageGenCompletedEvent implements ImageStreamEvent
     public static function fromArray(array $data): self
     {
         $usage = null;
-        if (isset($data['usage']) && is_array($data['usage'])) {
-            $usage = Usage::fromArray($data['usage']);
+        $usageData = PayloadNormalizer::asStringKeyedArray($data['usage'] ?? null);
+        if ($usageData !== null) {
+            $usage = Usage::fromArray($usageData);
         }
 
         $b64Json = $data['b64_json'] ?? '';
         $created = $data['created'] ?? 0;
+        $mediaType = $data['media_type'] ?? null;
         $type = $data['type'] ?? 'image_generation.completed';
 
         return new self(
             b64Json: is_string($b64Json) ? $b64Json : '',
             created: is_numeric($created) ? (int)$created : 0,
-            mediaType: is_string($data['media_type'] ?? null) ? $data['media_type'] : null,
+            mediaType: is_string($mediaType) ? $mediaType : null,
             usage: $usage,
             type: is_string($type) ? $type : 'image_generation.completed'
         );

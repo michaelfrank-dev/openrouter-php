@@ -18,6 +18,7 @@ use MichaelFrank\OpenRouter\Requests\ResponseFormat\ResponseFormat;
 use MichaelFrank\OpenRouter\Requests\Tools\OpenRouterWebSearchTool;
 use MichaelFrank\OpenRouter\Requests\Tools\ServerTool;
 use MichaelFrank\OpenRouter\Requests\Tools\ToolDefinition;
+use MichaelFrank\OpenRouter\Support\PayloadNormalizer;
 
 /**
  * Class CompletionOptions
@@ -205,8 +206,13 @@ final class CompletionOptions implements \JsonSerializable
         if (isset($data['plugins']) && is_array($data['plugins'])) {
             $plugins = [];
             foreach ($data['plugins'] as $p) {
-                if (is_string($p) || is_array($p)) {
+                if (is_string($p)) {
                     $plugins[] = $p;
+                } else {
+                    $normalizedPlugin = PayloadNormalizer::asStringKeyedArray($p);
+                    if ($normalizedPlugin !== null) {
+                        $plugins[] = $normalizedPlugin;
+                    }
                 }
             }
         }
@@ -216,9 +222,12 @@ final class CompletionOptions implements \JsonSerializable
             if ($data['web_search_options'] instanceof WebSearchOptions) {
                 $webSearchOptions = $data['web_search_options'];
             } elseif (is_array($data['web_search_options'])) {
+                $rawSize = $data['web_search_options']['search_context_size'] ?? null;
                 $searchContextSize = null;
-                if (isset($data['web_search_options']['search_context_size'])) {
-                    $searchContextSize = SearchContextSize::fromString($data['web_search_options']['search_context_size']);
+                if ($rawSize instanceof SearchContextSize) {
+                    $searchContextSize = $rawSize;
+                } elseif (is_string($rawSize)) {
+                    $searchContextSize = SearchContextSize::fromString($rawSize);
                 }
                 $webSearchOptions = new WebSearchOptions($searchContextSize);
             }
@@ -229,13 +238,19 @@ final class CompletionOptions implements \JsonSerializable
             if ($data['x_search_filter'] instanceof XSearchFilter) {
                 $xSearchFilter = $data['x_search_filter'];
             } elseif (is_array($data['x_search_filter'])) {
+                $rawFilter = $data['x_search_filter'];
+                $fromDate = $rawFilter['from_date'] ?? null;
+                $toDate = $rawFilter['to_date'] ?? null;
+                $enableImage = $rawFilter['enable_image_understanding'] ?? null;
+                $enableVideo = $rawFilter['enable_video_understanding'] ?? null;
+
                 $xSearchFilter = new XSearchFilter(
-                    allowedXHandles: $data['x_search_filter']['allowed_x_handles'] ?? null,
-                    excludedXHandles: $data['x_search_filter']['excluded_x_handles'] ?? null,
-                    fromDate: $data['x_search_filter']['from_date'] ?? null,
-                    toDate: $data['x_search_filter']['to_date'] ?? null,
-                    enableImageUnderstanding: $data['x_search_filter']['enable_image_understanding'] ?? null,
-                    enableVideoUnderstanding: $data['x_search_filter']['enable_video_understanding'] ?? null,
+                    allowedXHandles: PayloadNormalizer::asStringList($rawFilter['allowed_x_handles'] ?? null),
+                    excludedXHandles: PayloadNormalizer::asStringList($rawFilter['excluded_x_handles'] ?? null),
+                    fromDate: is_string($fromDate) ? $fromDate : null,
+                    toDate: is_string($toDate) ? $toDate : null,
+                    enableImageUnderstanding: is_bool($enableImage) ? $enableImage : null,
+                    enableVideoUnderstanding: is_bool($enableVideo) ? $enableVideo : null,
                 );
             }
         }
@@ -244,8 +259,11 @@ final class CompletionOptions implements \JsonSerializable
         if (isset($data['reasoning'])) {
             if ($data['reasoning'] instanceof ReasoningConfig) {
                 $reasoning = $data['reasoning'];
-            } elseif (is_array($data['reasoning'])) {
-                $reasoning = ReasoningConfig::fromArray($data['reasoning']);
+            } else {
+                $reasoningData = PayloadNormalizer::asStringKeyedArray($data['reasoning']);
+                if ($reasoningData !== null) {
+                    $reasoning = ReasoningConfig::fromArray($reasoningData);
+                }
             }
         }
 

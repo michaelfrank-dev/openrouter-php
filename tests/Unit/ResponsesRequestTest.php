@@ -221,11 +221,21 @@ final class ResponsesRequestTest extends TestCase
         $this->assertSame('flex', $array['service_tier']);
         $this->assertSame('user-42', $array['user']);
 
-        $this->assertIsArray($array['tools']);
-        $this->assertCount(2, $array['tools']);
-        $this->assertSame('openrouter:web_search', $array['tools'][0]['type']);
-        $this->assertSame('function', $array['tools'][1]['type']);
-        $this->assertSame('get_weather', $array['tools'][1]['function']['name']);
+        $tools = $array['tools'] ?? null;
+        $this->assertIsArray($tools);
+        $this->assertCount(2, $tools);
+
+        $tool0 = $tools[0] ?? null;
+        $this->assertIsArray($tool0);
+        $this->assertSame('openrouter:web_search', $tool0['type'] ?? null);
+
+        $tool1 = $tools[1] ?? null;
+        $this->assertIsArray($tool1);
+        $this->assertSame('function', $tool1['type'] ?? null);
+
+        $tool1Function = $tool1['function'] ?? null;
+        $this->assertIsArray($tool1Function);
+        $this->assertSame('get_weather', $tool1Function['name'] ?? null);
     }
 
     public function testThrowsWhenBothModelAndModelsAreNull(): void

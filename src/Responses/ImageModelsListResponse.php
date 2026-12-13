@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MichaelFrank\OpenRouter\Responses;
 
 use MichaelFrank\OpenRouter\Metadata\ResponseMetadata;
+use MichaelFrank\OpenRouter\Support\PayloadNormalizer;
 
 /**
  * Class ImageModelsListResponse
@@ -39,8 +40,9 @@ final readonly class ImageModelsListResponse
         $items = [];
         if (isset($data['data']) && is_array($data['data'])) {
             foreach ($data['data'] as $item) {
-                if (is_array($item)) {
-                    $items[] = ImageModelListItem::fromArray($item);
+                $itemData = PayloadNormalizer::asStringKeyedArray($item);
+                if ($itemData !== null) {
+                    $items[] = ImageModelListItem::fromArray($itemData);
                 }
             }
         }

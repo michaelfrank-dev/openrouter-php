@@ -6,6 +6,7 @@ namespace MichaelFrank\OpenRouter\Responses;
 
 use MichaelFrank\OpenRouter\Metadata\ResponseMetadata;
 use MichaelFrank\OpenRouter\Metadata\RateLimit;
+use MichaelFrank\OpenRouter\Support\PayloadNormalizer;
 
 /**
  * Class GenerationResponse
@@ -50,21 +51,29 @@ final readonly class GenerationResponse
             }
             if ($isList) {
                 foreach ($dataVal as $item) {
-                    if (is_array($item)) {
-                        $infos[] = GenerationData::fromArray($item);
+                    $itemData = PayloadNormalizer::asStringKeyedArray($item);
+                    if ($itemData !== null) {
+                        $infos[] = GenerationData::fromArray($itemData);
                     }
                 }
             } else {
-                $infos[] = GenerationData::fromArray($dataVal);
+                $normalizedDataVal = PayloadNormalizer::asStringKeyedArray($dataVal);
+                if ($normalizedDataVal !== null) {
+                    $infos[] = GenerationData::fromArray($normalizedDataVal);
+                }
             }
         } elseif (array_is_list($data)) {
             foreach ($data as $item) {
-                if (is_array($item)) {
-                    $infos[] = GenerationData::fromArray($item);
+                $itemData = PayloadNormalizer::asStringKeyedArray($item);
+                if ($itemData !== null) {
+                    $infos[] = GenerationData::fromArray($itemData);
                 }
             }
         } else {
-            $infos[] = GenerationData::fromArray($data);
+            $normalizedData = PayloadNormalizer::asStringKeyedArray($data);
+            if ($normalizedData !== null) {
+                $infos[] = GenerationData::fromArray($normalizedData);
+            }
         }
 
         return new self(

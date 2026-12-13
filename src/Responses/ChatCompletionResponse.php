@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MichaelFrank\OpenRouter\Responses;
 
 use MichaelFrank\OpenRouter\Metadata\ResponseMetadata;
+use MichaelFrank\OpenRouter\Support\PayloadNormalizer;
 
 /**
  * Class ChatCompletionResponse
@@ -53,12 +54,14 @@ final readonly class ChatCompletionResponse
         $choices = [];
         if (isset($data['choices']) && is_array($data['choices'])) {
             foreach ($data['choices'] as $choice) {
-                if (is_array($choice)) {
-                    $choices[] = CompletionChoice::fromArray($choice);
+                $choiceData = PayloadNormalizer::asStringKeyedArray($choice);
+                if ($choiceData !== null) {
+                    $choices[] = CompletionChoice::fromArray($choiceData);
                 }
             }
         }
 
+        $usageData = PayloadNormalizer::asStringKeyedArray($data['usage'] ?? null);
         $id = $data['id'] ?? null;
         $object = $data['object'] ?? null;
         $created = $data['created'] ?? null;
@@ -72,7 +75,7 @@ final readonly class ChatCompletionResponse
             created: is_numeric($created) ? (int)$created : 0,
             model: is_string($model) ? $model : '',
             choices: $choices,
-            usage: isset($data['usage']) && is_array($data['usage']) ? Usage::fromArray($data['usage']) : null,
+            usage: $usageData !== null ? Usage::fromArray($usageData) : null,
             systemFingerprint: is_string($systemFingerprint) ? $systemFingerprint : null,
             metadata: $metadata ?? new ResponseMetadata(),
             serviceTier: is_string($serviceTier) ? $serviceTier : null,

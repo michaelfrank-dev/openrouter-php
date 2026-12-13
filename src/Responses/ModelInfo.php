@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MichaelFrank\OpenRouter\Responses;
 
+use MichaelFrank\OpenRouter\Support\PayloadNormalizer;
+
 /**
  * Class ModelInfo
  *
@@ -74,12 +76,14 @@ final readonly class ModelInfo
             }
         }
 
+        $pricingData = PayloadNormalizer::asStringKeyedArray($data['pricing'] ?? null);
+
         return new self(
             id: is_string($id) ? $id : '',
             name: is_string($name) ? $name : '',
             description: is_string($desc) ? $desc : null,
-            pricing: isset($data['pricing']) && is_array($data['pricing'])
-                ? ModelPricing::fromArray($data['pricing'])
+            pricing: $pricingData !== null
+                ? ModelPricing::fromArray($pricingData)
                 : null,
             contextLength: is_numeric($context) ? (int)$context : null,
             architecture: $arch,

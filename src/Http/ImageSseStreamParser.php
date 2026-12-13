@@ -8,6 +8,7 @@ use MichaelFrank\OpenRouter\Exceptions\ApiResponseException;
 use MichaelFrank\OpenRouter\Exceptions\NetworkException;
 use MichaelFrank\OpenRouter\Metadata\ResponseMetadata;
 use MichaelFrank\OpenRouter\Responses\ImageStreamingResponse;
+use MichaelFrank\OpenRouter\Support\PayloadNormalizer;
 
 /**
  * Class ImageSseStreamParser
@@ -62,19 +63,12 @@ final class ImageSseStreamParser
                 );
             }
 
-            if (is_array($payload)) {
-                if (array_key_exists('error', $payload)) {
-                    $errorObj = $payload['error'];
-                    $errorMessage = 'Unknown API error';
-
-                    if (is_array($errorObj)) {
-                        $errorMessage = (string)($errorObj['message'] ?? $errorObj['code'] ?? 'Unknown API error');
-                    } elseif (is_string($errorObj)) {
-                        $errorMessage = $errorObj;
-                    }
-
-                    throw new ApiResponseException($errorMessage, $bodyContent, $metadata);
-                }
+            if (is_array($payload) && array_key_exists('error', $payload)) {
+                throw new ApiResponseException(
+                    PayloadNormalizer::extractErrorMessage($payload['error'], 'Unknown API error'),
+                    $bodyContent,
+                    $metadata
+                );
             }
 
             throw new ApiResponseException(
@@ -137,35 +131,26 @@ final class ImageSseStreamParser
                     );
                 }
 
-                if (is_array($payload)) {
-                    if (array_key_exists('error', $payload)) {
-                        $errorObj = $payload['error'];
-                        $errorMessage = 'Unknown stream error';
-
-                        if (is_array($errorObj)) {
-                            $errorMessage = (string)($errorObj['message'] ?? $errorObj['code'] ?? 'Unknown stream error');
-                        } elseif (is_string($errorObj)) {
-                            $errorMessage = $errorObj;
-                        }
-
-                        throw new ApiResponseException($errorMessage, $data, $metadata);
+                $decodedPayload = PayloadNormalizer::asStringKeyedArray($payload);
+                if ($decodedPayload !== null) {
+                    if (array_key_exists('error', $decodedPayload)) {
+                        throw new ApiResponseException(
+                            PayloadNormalizer::extractErrorMessage($decodedPayload['error'], 'Unknown stream error'),
+                            $data,
+                            $metadata
+                        );
                     }
 
-                    if (isset($payload['data']['type']) && $payload['data']['type'] === 'error') {
-                        $errorObj = $payload['data']['error'] ?? [];
-                        $errorMessage = 'Unknown stream error';
-
-                        if (is_array($errorObj)) {
-                            $errorMessage = (string)($errorObj['message'] ?? $errorObj['code'] ?? 'Unknown stream error');
-                        } elseif (is_string($errorObj)) {
-                            $errorMessage = $errorObj;
-                        }
-
-                        throw new ApiResponseException($errorMessage, $data, $metadata);
+                    $nestedData = PayloadNormalizer::asStringKeyedArray($decodedPayload['data'] ?? null);
+                    if ($nestedData !== null && ($nestedData['type'] ?? null) === 'error') {
+                        throw new ApiResponseException(
+                            PayloadNormalizer::extractErrorMessage($nestedData['error'] ?? [], 'Unknown stream error'),
+                            $data,
+                            $metadata
+                        );
                     }
 
-
-                    yield ImageStreamingResponse::fromArray($payload, $metadata);
+                    yield ImageStreamingResponse::fromArray($decodedPayload, $metadata);
                 }
             }
         }
@@ -176,35 +161,26 @@ final class ImageSseStreamParser
             if ($data !== '[DONE]') {
                 try {
                     $payload = json_decode($data, true, 512, JSON_THROW_ON_ERROR);
-                    if (is_array($payload)) {
-                        if (array_key_exists('error', $payload)) {
-                            $errorObj = $payload['error'];
-                            $errorMessage = 'Unknown stream error';
-
-                            if (is_array($errorObj)) {
-                                $errorMessage = (string)($errorObj['message'] ?? $errorObj['code'] ?? 'Unknown stream error');
-                            } elseif (is_string($errorObj)) {
-                                $errorMessage = $errorObj;
-                            }
-
-                            throw new ApiResponseException($errorMessage, $data, $metadata);
+                    $decodedPayload = PayloadNormalizer::asStringKeyedArray($payload);
+                    if ($decodedPayload !== null) {
+                        if (array_key_exists('error', $decodedPayload)) {
+                            throw new ApiResponseException(
+                                PayloadNormalizer::extractErrorMessage($decodedPayload['error'], 'Unknown stream error'),
+                                $data,
+                                $metadata
+                            );
                         }
 
-                        if (isset($payload['data']['type']) && $payload['data']['type'] === 'error') {
-                            $errorObj = $payload['data']['error'] ?? [];
-                            $errorMessage = 'Unknown stream error';
-
-                            if (is_array($errorObj)) {
-                                $errorMessage = (string)($errorObj['message'] ?? $errorObj['code'] ?? 'Unknown stream error');
-                            } elseif (is_string($errorObj)) {
-                                $errorMessage = $errorObj;
-                            }
-
-                            throw new ApiResponseException($errorMessage, $data, $metadata);
+                        $nestedData = PayloadNormalizer::asStringKeyedArray($decodedPayload['data'] ?? null);
+                        if ($nestedData !== null && ($nestedData['type'] ?? null) === 'error') {
+                            throw new ApiResponseException(
+                                PayloadNormalizer::extractErrorMessage($nestedData['error'] ?? [], 'Unknown stream error'),
+                                $data,
+                                $metadata
+                            );
                         }
 
-
-                        yield ImageStreamingResponse::fromArray($payload, $metadata);
+                        yield ImageStreamingResponse::fromArray($decodedPayload, $metadata);
                     }
                 } catch (\JsonException $e) {
                     throw new ApiResponseException(

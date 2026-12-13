@@ -213,4 +213,30 @@ final class ImageModelsDiscoveryTest extends TestCase
         $this->assertEquals('Bytedance', $response->endpoints[0]->providerName);
         $this->assertNull($response->endpoints[0]->providerTag);
     }
+
+    public function testIgnoresNonScalarEntriesInStringLists(): void
+    {
+        $descriptor = CapabilityDescriptor::fromArray([
+            'type' => 'enum',
+            'values' => ['1K', 2, ['nested'], new \stdClass(), null],
+        ]);
+        $this->assertSame(['1K', '2'], $descriptor->values);
+
+        $architecture = ImageModelArchitecture::fromArray([
+            'input_modalities' => ['text', ['nested']],
+            'output_modalities' => [null, 'image', new \stdClass()],
+        ]);
+        $this->assertSame(['text'], $architecture->inputModalities);
+        $this->assertSame(['image'], $architecture->outputModalities);
+
+        $endpoint = ImageEndpoint::fromArray([
+            'allowed_passthrough_parameters' => ['seed', ['bad'], new \stdClass()],
+            'pricing' => [],
+            'provider_name' => 'Test',
+            'provider_slug' => 'test',
+            'supported_parameters' => [],
+            'supports_streaming' => false,
+        ]);
+        $this->assertSame(['seed'], $endpoint->allowedPassthroughParameters);
+    }
 }

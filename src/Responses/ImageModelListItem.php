@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MichaelFrank\OpenRouter\Responses;
 
+use MichaelFrank\OpenRouter\Support\PayloadNormalizer;
+
 /**
  * Class ImageModelListItem
  *
@@ -50,15 +52,17 @@ final readonly class ImageModelListItem
         $description = isset($data['description']) && is_string($data['description']) ? $data['description'] : '';
         $created = isset($data['created']) && is_numeric($data['created']) ? (int)$data['created'] : 0;
 
-        $architecture = isset($data['architecture']) && is_array($data['architecture'])
-            ? ImageModelArchitecture::fromArray($data['architecture'])
+        $architectureData = PayloadNormalizer::asStringKeyedArray($data['architecture'] ?? null);
+        $architecture = $architectureData !== null
+            ? ImageModelArchitecture::fromArray($architectureData)
             : new ImageModelArchitecture([], []);
 
         $params = [];
         if (isset($data['supported_parameters']) && is_array($data['supported_parameters'])) {
             foreach ($data['supported_parameters'] as $key => $paramData) {
-                if (is_array($paramData)) {
-                    $params[(string)$key] = CapabilityDescriptor::fromArray($paramData);
+                $normalizedParam = PayloadNormalizer::asStringKeyedArray($paramData);
+                if ($normalizedParam !== null) {
+                    $params[(string)$key] = CapabilityDescriptor::fromArray($normalizedParam);
                 }
             }
         }

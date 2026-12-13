@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MichaelFrank\OpenRouter\Responses\Batches;
 
 use MichaelFrank\OpenRouter\Metadata\ResponseMetadata;
+use MichaelFrank\OpenRouter\Support\PayloadNormalizer;
 
 /**
  * Class BatchListResponse
@@ -48,8 +49,9 @@ final readonly class BatchListResponse
         $batches = [];
         if (isset($data['data']) && is_array($data['data'])) {
             foreach ($data['data'] as $item) {
-                if (is_array($item)) {
-                    $batches[] = BatchResponse::fromArray($item, $metadata);
+                $itemData = PayloadNormalizer::asStringKeyedArray($item);
+                if ($itemData !== null) {
+                    $batches[] = BatchResponse::fromArray($itemData, $metadata);
                 }
             }
         }

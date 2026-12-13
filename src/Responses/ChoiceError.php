@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MichaelFrank\OpenRouter\Responses;
 
+use MichaelFrank\OpenRouter\Support\PayloadNormalizer;
+
 /**
  * Class ChoiceError
  *
@@ -41,7 +43,7 @@ final readonly class ChoiceError
         return new self(
             code: is_numeric($code) ? (int)$code : null,
             message: is_string($message) ? $message : '',
-            metadata: isset($data['metadata']) && is_array($data['metadata']) ? $data['metadata'] : null
+            metadata: PayloadNormalizer::asStringKeyedArray($data['metadata'] ?? null)
         );
     }
 }

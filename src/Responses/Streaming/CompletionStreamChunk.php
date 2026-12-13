@@ -7,6 +7,7 @@ namespace MichaelFrank\OpenRouter\Responses\Streaming;
 use MichaelFrank\OpenRouter\Metadata\RateLimit;
 use MichaelFrank\OpenRouter\Metadata\ResponseMetadata;
 use MichaelFrank\OpenRouter\Responses\Usage;
+use MichaelFrank\OpenRouter\Support\PayloadNormalizer;
 
 /**
  * Class CompletionStreamChunk
@@ -53,12 +54,14 @@ final readonly class CompletionStreamChunk
         $choices = [];
         if (isset($data['choices']) && is_array($data['choices'])) {
             foreach ($data['choices'] as $choice) {
-                if (is_array($choice)) {
-                    $choices[] = CompletionChoiceChunk::fromArray($choice);
+                $choiceData = PayloadNormalizer::asStringKeyedArray($choice);
+                if ($choiceData !== null) {
+                    $choices[] = CompletionChoiceChunk::fromArray($choiceData);
                 }
             }
         }
 
+        $usageData = PayloadNormalizer::asStringKeyedArray($data['usage'] ?? null);
         $id = $data['id'] ?? null;
         $object = $data['object'] ?? null;
         $created = $data['created'] ?? null;
@@ -72,7 +75,7 @@ final readonly class CompletionStreamChunk
             model: is_string($model) ? $model : null,
             choices: $choices,
             metadata: $metadata ?? new ResponseMetadata(),
-            usage: isset($data['usage']) && is_array($data['usage']) ? Usage::fromArray($data['usage']) : null,
+            usage: $usageData !== null ? Usage::fromArray($usageData) : null,
             serviceTier: is_string($serviceTier) ? $serviceTier : null,
         );
     }

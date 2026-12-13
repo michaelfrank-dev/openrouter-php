@@ -236,4 +236,32 @@ final class CompletionOptionsTest extends TestCase
         ]);
         $this->assertSame('fast', $fromArrayObject->serviceTier?->value);
     }
+
+    public function testFromArrayIgnoresInvalidWebSearchAndXSearchFilterFieldTypes(): void
+    {
+        $options = CompletionOptions::fromArray([
+            'web_search_options' => [
+                'search_context_size' => 123,
+            ],
+            'x_search_filter' => [
+                'allowed_x_handles' => 'not-an-array',
+                'excluded_x_handles' => [123, 'valid_handle', ['nested']],
+                'from_date' => ['invalid'],
+                'to_date' => 456,
+                'enable_image_understanding' => 'yes',
+                'enable_video_understanding' => 1,
+            ],
+        ]);
+
+        $this->assertInstanceOf(WebSearchOptions::class, $options->webSearchOptions);
+        $this->assertNull($options->webSearchOptions->searchContextSize);
+
+        $this->assertInstanceOf(XSearchFilter::class, $options->xSearchFilter);
+        $this->assertNull($options->xSearchFilter->allowedXHandles);
+        $this->assertSame(['valid_handle'], $options->xSearchFilter->excludedXHandles);
+        $this->assertNull($options->xSearchFilter->fromDate);
+        $this->assertNull($options->xSearchFilter->toDate);
+        $this->assertNull($options->xSearchFilter->enableImageUnderstanding);
+        $this->assertNull($options->xSearchFilter->enableVideoUnderstanding);
+    }
 }

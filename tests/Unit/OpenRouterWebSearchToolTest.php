@@ -9,6 +9,7 @@ use MichaelFrank\OpenRouter\Requests\ProviderRouting\SearchContextSize;
 use MichaelFrank\OpenRouter\Requests\ProviderRouting\WebSearchEngine;
 use MichaelFrank\OpenRouter\Requests\ProviderRouting\XSearchFilter;
 use MichaelFrank\OpenRouter\Requests\Tools\OpenRouterWebSearchTool;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -118,9 +119,7 @@ final class OpenRouterWebSearchToolTest extends TestCase
         );
     }
 
-    /**
-     * @dataProvider mutuallyExclusiveEnginesProvider
-     */
+    #[DataProvider('mutuallyExclusiveEnginesProvider')]
     public function testMutuallyExclusiveDomainsThrowsException(string $engineValue): void
     {
         $this->expectException(ValidationException::class);
@@ -148,9 +147,7 @@ final class OpenRouterWebSearchToolTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider compatibleEnginesProvider
-     */
+    #[DataProvider('compatibleEnginesProvider')]
     public function testCompatibleEnginesDoNotThrowException(string $engineValue): void
     {
         $tool = new OpenRouterWebSearchTool(

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MichaelFrank\OpenRouter\Responses;
 
 use MichaelFrank\OpenRouter\Metadata\ResponseMetadata;
+use MichaelFrank\OpenRouter\Support\PayloadNormalizer;
 
 /**
  * Class AudioTranscriptionResponse
@@ -40,10 +41,12 @@ final readonly class AudioTranscriptionResponse
     {
         $text = $data['text'] ?? null;
 
+        $usageData = PayloadNormalizer::asStringKeyedArray($data['usage'] ?? null);
+
         return new self(
             text: is_string($text) ? $text : '',
-            usage: isset($data['usage']) && is_array($data['usage'])
-                ? AudioTranscriptionUsage::fromArray($data['usage'])
+            usage: $usageData !== null
+                ? AudioTranscriptionUsage::fromArray($usageData)
                 : null,
             metadata: $metadata ?? new ResponseMetadata()
         );

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MichaelFrank\OpenRouter\Responses;
 
 use MichaelFrank\OpenRouter\Metadata\ResponseMetadata;
+use MichaelFrank\OpenRouter\Support\PayloadNormalizer;
 
 /**
  * Class RerankResponse
@@ -47,12 +48,14 @@ final readonly class RerankResponse
         $results = [];
         if (isset($data['results']) && is_array($data['results'])) {
             foreach ($data['results'] as $res) {
-                if (is_array($res)) {
-                    $results[] = RerankResult::fromArray($res);
+                $resData = PayloadNormalizer::asStringKeyedArray($res);
+                if ($resData !== null) {
+                    $results[] = RerankResult::fromArray($resData);
                 }
             }
         }
 
+        $usageData = PayloadNormalizer::asStringKeyedArray($data['usage'] ?? null);
         $id = $data['id'] ?? null;
         $model = $data['model'] ?? null;
         $provider = $data['provider'] ?? null;
@@ -62,7 +65,7 @@ final readonly class RerankResponse
             model: is_string($model) ? $model : '',
             provider: is_string($provider) ? $provider : null,
             results: $results,
-            usage: isset($data['usage']) && is_array($data['usage']) ? RerankUsage::fromArray($data['usage']) : null,
+            usage: $usageData !== null ? RerankUsage::fromArray($usageData) : null,
             metadata: $metadata ?? new ResponseMetadata()
         );
     }

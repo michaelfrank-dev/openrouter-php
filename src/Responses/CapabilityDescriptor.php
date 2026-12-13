@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MichaelFrank\OpenRouter\Responses;
 
+use MichaelFrank\OpenRouter\Support\PayloadNormalizer;
+
 /**
  * Class CapabilityDescriptor
  *
@@ -39,7 +41,7 @@ final readonly class CapabilityDescriptor
     public static function fromArray(array $data): self
     {
         $type = isset($data['type']) && is_string($data['type']) ? $data['type'] : 'boolean';
-        $values = isset($data['values']) && is_array($data['values']) ? array_map('strval', $data['values']) : null;
+        $values = PayloadNormalizer::asScalarStringList($data['values'] ?? null);
         $min = isset($data['min']) && is_numeric($data['min']) ? (float)$data['min'] : null;
         $max = isset($data['max']) && is_numeric($data['max']) ? (float)$data['max'] : null;
 

@@ -6,6 +6,7 @@ namespace MichaelFrank\OpenRouter\Responses;
 
 use MichaelFrank\OpenRouter\Responses\TokenDetails\CompletionTokensDetails;
 use MichaelFrank\OpenRouter\Responses\TokenDetails\PromptTokensDetails;
+use MichaelFrank\OpenRouter\Support\PayloadNormalizer;
 
 /**
  * Class Usage
@@ -58,23 +59,28 @@ final readonly class Usage
         $cost = $data['cost'] ?? null;
         $serviceTier = $data['service_tier'] ?? null;
 
+        $promptTokensDetailsData = PayloadNormalizer::asStringKeyedArray($data['prompt_tokens_details'] ?? null);
+        $completionTokensDetailsData = PayloadNormalizer::asStringKeyedArray($data['completion_tokens_details'] ?? null);
+        $costDetailsData = PayloadNormalizer::asStringKeyedArray($data['cost_details'] ?? null);
+        $serverToolUseData = PayloadNormalizer::asStringKeyedArray($data['server_tool_use'] ?? null);
+
         return new self(
             promptTokens: is_numeric($prompt) ? (int)$prompt : 0,
             completionTokens: is_numeric($completion) ? (int)$completion : 0,
             totalTokens: is_numeric($total) ? (int)$total : 0,
-            promptTokensDetails: isset($data['prompt_tokens_details']) && is_array($data['prompt_tokens_details'])
-                ? PromptTokensDetails::fromArray($data['prompt_tokens_details'])
+            promptTokensDetails: $promptTokensDetailsData !== null
+                ? PromptTokensDetails::fromArray($promptTokensDetailsData)
                 : null,
-            completionTokensDetails: isset($data['completion_tokens_details']) && is_array($data['completion_tokens_details'])
-                ? CompletionTokensDetails::fromArray($data['completion_tokens_details'])
+            completionTokensDetails: $completionTokensDetailsData !== null
+                ? CompletionTokensDetails::fromArray($completionTokensDetailsData)
                 : null,
             cost: is_numeric($cost) ? (float)$cost : null,
             isByok: isset($data['is_byok']) ? (bool)$data['is_byok'] : null,
-            costDetails: isset($data['cost_details']) && is_array($data['cost_details'])
-                ? UsageCostDetails::fromArray($data['cost_details'])
+            costDetails: $costDetailsData !== null
+                ? UsageCostDetails::fromArray($costDetailsData)
                 : null,
-            serverToolUse: isset($data['server_tool_use']) && is_array($data['server_tool_use'])
-                ? ServerToolUse::fromArray($data['server_tool_use'])
+            serverToolUse: $serverToolUseData !== null
+                ? ServerToolUse::fromArray($serverToolUseData)
                 : null,
             serviceTier: is_string($serviceTier) ? $serviceTier : null
         );

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MichaelFrank\OpenRouter\Responses;
 
+use MichaelFrank\OpenRouter\Support\PayloadNormalizer;
+
 /**
  * Class ImageModelArchitecture
  *
@@ -33,12 +35,8 @@ final readonly class ImageModelArchitecture
      */
     public static function fromArray(array $data): self
     {
-        $inputs = isset($data['input_modalities']) && is_array($data['input_modalities'])
-            ? array_map('strval', $data['input_modalities'])
-            : [];
-        $outputs = isset($data['output_modalities']) && is_array($data['output_modalities'])
-            ? array_map('strval', $data['output_modalities'])
-            : [];
+        $inputs = PayloadNormalizer::asScalarStringList($data['input_modalities'] ?? null) ?? [];
+        $outputs = PayloadNormalizer::asScalarStringList($data['output_modalities'] ?? null) ?? [];
 
         return new self(
             inputModalities: $inputs,

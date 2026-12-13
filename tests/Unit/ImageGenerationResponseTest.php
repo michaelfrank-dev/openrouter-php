@@ -176,4 +176,16 @@ final class ImageGenerationResponseTest extends TestCase
         $this->assertNotNull($streamResponse->data->usage);
         $this->assertEquals(10, $streamResponse->data->usage->totalTokens);
     }
+
+    public function testImageGenCompletedEventIgnoresNonStringMediaType(): void
+    {
+        $event = ImageGenCompletedEvent::fromArray([
+            'type' => 'image_generation.completed',
+            'b64_json' => 'abc',
+            'created' => 1748372400,
+            'media_type' => ['invalid'],
+        ]);
+
+        $this->assertNull($event->mediaType);
+    }
 }
