@@ -114,16 +114,41 @@ $provider = new ProviderPreferences(
 
 ### Fallback / Multi-model Routing
 
+OpenRouter automatically tries fallback models in priority order if the primary model fails due to downtime, rate-limiting, context length validation errors, or content moderation refusals.
+
 ```php
 use MichaelFrank\OpenRouter\Requests\CompletionRequest;
 use MichaelFrank\OpenRouter\Requests\Messages\UserMessage;
 
-$request = new CompletionRequest(
-    model: ['~openai/gpt-mini-latest', '~anthropic/claude-haiku-latest'],
+// 1. Ordered models list only (serializes as {"models": [...]})
+$request = CompletionRequest::fromModels(
+    models: ['~openai/gpt-mini-latest', '~anthropic/claude-haiku-latest'],
     messages: [new UserMessage('How is it going?')],
 );
-$response = $client->completions($request);
+
+// Shorthand equivalent: passing an array to $model also serializes as {"models": [...]}
+// $request = new CompletionRequest(
+//     model: ['~openai/gpt-mini-latest', '~anthropic/claude-haiku-latest'],
+//     messages: [new UserMessage('How is it going?')],
+// );
+
+// 2. Primary model + ordered fallbacks (serializes as {"model": "...", "models": [...]})
+$requestWithPrimary = (new CompletionRequest(
+    model: '~openai/gpt-mini-latest',
+    messages: [new UserMessage('How is it going?')],
+))->withFallbackModels(['~anthropic/claude-haiku-latest', 'gryphe/mythomax-l2-13b']);
+
+$response = $client->completions($requestWithPrimary);
+
+// Inspect which model actually served (and billed) the request
+echo 'Served by: ' . $response->model . "\n";
+echo $response->getFirstChoice()?->message->content;
 ```
+
+> [!NOTE]
+> - **Pricing & `:free` models:** Requests are billed using the model that ultimately served the response (`$response->model`). If a `:free` model is followed by a paid model and OpenRouter falls back to the paid model, you are billed at the paid model's rate. To keep a request free, list only `:free` models.
+> - **Model fallbacks vs. provider fallbacks:** `models` / `withFallbackModels()` fails over across **different models**, whereas `ProviderPreferences::$allowFallbacks` controls failover across **upstream providers** serving the same model.
+> - **Server-side limits & ID validation:** OpenRouter currently accepts **at most 3 items** in the `models` array and validates that every listed model ID exists in its catalog before routing. Exceeding 3 items or passing an unknown model ID returns HTTP 400 (`ApiRequestException`) rather than triggering failover. The SDK intentionally leaves the item-count limit to the server so future limit increases work without an SDK upgrade.
 
 ### Service Tiers (Cost & Latency Tradeoffs)
 

@@ -158,11 +158,7 @@ final class OpenRouter implements OpenRouterInterface
     public function streamCompletions(CompletionRequest $request): \Generator
     {
         $streamOptions = $request->options->withStream(true);
-        $streamRequest = new CompletionRequest(
-            model: $request->model,
-            messages: $request->messages,
-            options: $streamOptions
-        );
+        $streamRequest = $request->withOptions($streamOptions);
 
         $psrRequest = $this->requestBuilder->buildCompletionRequest($streamRequest);
         $response = $this->sendRequest($psrRequest);

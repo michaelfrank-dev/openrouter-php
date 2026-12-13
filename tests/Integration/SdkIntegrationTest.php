@@ -1012,4 +1012,151 @@ final class SdkIntegrationTest extends TestCase
             $this->assertSame($errorBody, $e->getResponseBody());
         }
     }
+
+    public function testCompletionsWithFromModelsFallbackIntegration(): void
+    {
+        $payload = [
+            'id' => 'gen-fallback-1',
+            'object' => 'chat.completion',
+            'created' => 1700000100,
+            'model' => 'gryphe/mythomax-l2-13b',
+            'choices' => [
+                [
+                    'index' => 0,
+                    'message' => [
+                        'role' => 'assistant',
+                        'content' => 'Fallback answer',
+                    ],
+                    'finish_reason' => 'stop',
+                ],
+            ],
+            'usage' => [
+                'prompt_tokens' => 12,
+                'completion_tokens' => 4,
+                'total_tokens' => 16,
+            ],
+        ];
+
+        $response = new Response(200, ['X-Generation-Id' => 'gen-fallback-1'], json_encode($payload, JSON_THROW_ON_ERROR));
+
+        /** @var \PHPUnit\Framework\MockObject\MockObject&ClientInterface $mock */
+        $mock = $this->clientMock;
+        $mock->expects($this->once())
+            ->method('sendRequest')
+            ->with($this->callback(function (\Psr\Http\Message\RequestInterface $request): bool {
+                $this->assertSame('POST', $request->getMethod());
+                $this->assertSame('https://openrouter.ai/api/v1/chat/completions', (string) $request->getUri());
+                $decoded = json_decode((string) $request->getBody(), true, 512, JSON_THROW_ON_ERROR);
+                $this->assertIsArray($decoded);
+                $this->assertArrayNotHasKey('model', $decoded);
+                $this->assertSame(
+                    ['~anthropic/claude-sonnet-latest', 'gryphe/mythomax-l2-13b'],
+                    $decoded['models'] ?? null
+                );
+                return true;
+            }))
+            ->willReturn($response);
+
+        $client = $this->getClient();
+        $request = CompletionRequest::fromModels(
+            models: ['~anthropic/claude-sonnet-latest', 'gryphe/mythomax-l2-13b'],
+            messages: [new UserMessage('What is the meaning of life?')]
+        );
+
+        $chatResponse = $client->completions($request);
+
+        $this->assertSame('gryphe/mythomax-l2-13b', $chatResponse->model);
+        $this->assertSame('Fallback answer', $chatResponse->getFirstChoice()?->message->content);
+    }
+
+    public function testCompletionsWithPrimaryModelAndFallbackModelsIntegration(): void
+    {
+        $payload = [
+            'id' => 'gen-fallback-2',
+            'object' => 'chat.completion',
+            'created' => 1700000101,
+            'model' => '~anthropic/claude-sonnet-latest',
+            'choices' => [
+                [
+                    'index' => 0,
+                    'message' => [
+                        'role' => 'assistant',
+                        'content' => 'Secondary model answer',
+                    ],
+                    'finish_reason' => 'stop',
+                ],
+            ],
+        ];
+
+        $response = new Response(200, [], json_encode($payload, JSON_THROW_ON_ERROR));
+
+        /** @var \PHPUnit\Framework\MockObject\MockObject&ClientInterface $mock */
+        $mock = $this->clientMock;
+        $mock->expects($this->once())
+            ->method('sendRequest')
+            ->with($this->callback(function (\Psr\Http\Message\RequestInterface $request): bool {
+                $decoded = json_decode((string) $request->getBody(), true, 512, JSON_THROW_ON_ERROR);
+                $this->assertIsArray($decoded);
+                $this->assertSame('~openai/gpt-sol-latest', $decoded['model'] ?? null);
+                $this->assertSame(
+                    ['~anthropic/claude-sonnet-latest', 'gryphe/mythomax-l2-13b'],
+                    $decoded['models'] ?? null
+                );
+                return true;
+            }))
+            ->willReturn($response);
+
+        $client = $this->getClient();
+        $request = (new CompletionRequest(
+            model: '~openai/gpt-sol-latest',
+            messages: [new UserMessage('Hi')]
+        ))->withFallbackModels(['~anthropic/claude-sonnet-latest', 'gryphe/mythomax-l2-13b']);
+
+        $chatResponse = $client->completions($request);
+
+        $this->assertSame('~anthropic/claude-sonnet-latest', $chatResponse->model);
+    }
+
+    public function testStreamCompletionsPreservesFallbackModelsIntegration(): void
+    {
+        $chunk1 = json_encode([
+            'id' => 'gen-stream-fb-1',
+            'model' => 'gryphe/mythomax-l2-13b',
+            'choices' => [['index' => 0, 'delta' => ['content' => 'Hello']]],
+        ], JSON_THROW_ON_ERROR);
+        $chunk2 = json_encode([
+            'id' => 'gen-stream-fb-1',
+            'model' => 'gryphe/mythomax-l2-13b',
+            'choices' => [['index' => 0, 'delta' => ['content' => ' world'], 'finish_reason' => 'stop']],
+        ], JSON_THROW_ON_ERROR);
+
+        $sseBody = "data: {$chunk1}\n\ndata: {$chunk2}\n\ndata: [DONE]\n";
+        $response = new Response(200, ['Content-Type' => 'text/event-stream'], $sseBody);
+
+        /** @var \PHPUnit\Framework\MockObject\MockObject&ClientInterface $mock */
+        $mock = $this->clientMock;
+        $mock->expects($this->once())
+            ->method('sendRequest')
+            ->with($this->callback(function (\Psr\Http\Message\RequestInterface $request): bool {
+                $decoded = json_decode((string) $request->getBody(), true, 512, JSON_THROW_ON_ERROR);
+                $this->assertIsArray($decoded);
+                $this->assertTrue($decoded['stream'] ?? false);
+                $this->assertSame('~openai/gpt-sol-latest', $decoded['model'] ?? null);
+                $this->assertSame(['gryphe/mythomax-l2-13b'], $decoded['models'] ?? null);
+                return true;
+            }))
+            ->willReturn($response);
+
+        $client = $this->getClient();
+        $request = (new CompletionRequest(
+            model: '~openai/gpt-sol-latest',
+            messages: [new UserMessage('Hi')]
+        ))->withFallbackModels(['gryphe/mythomax-l2-13b']);
+
+        $chunks = iterator_to_array($client->streamCompletions($request));
+
+        $this->assertCount(2, $chunks);
+        $this->assertSame('gryphe/mythomax-l2-13b', $chunks[0]->model);
+        $this->assertSame('gryphe/mythomax-l2-13b', $chunks[1]->model);
+    }
 }
