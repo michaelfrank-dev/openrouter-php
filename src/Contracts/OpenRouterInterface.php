@@ -50,6 +50,24 @@ interface OpenRouterInterface
     public function streamResponses(\MichaelFrank\OpenRouter\Requests\Responses\ResponsesRequest $request): \Generator;
 
     /**
+     * Creates a message via the OpenRouter Anthropic-compatible Messages API.
+     *
+     * @param \MichaelFrank\OpenRouter\Requests\Anthropic\AnthropicMessageRequest $request
+     * @return \MichaelFrank\OpenRouter\Responses\Anthropic\AnthropicMessageResponse
+     * @throws \MichaelFrank\OpenRouter\Exceptions\OpenRouterException
+     */
+    public function messages(\MichaelFrank\OpenRouter\Requests\Anthropic\AnthropicMessageRequest $request): \MichaelFrank\OpenRouter\Responses\Anthropic\AnthropicMessageResponse;
+
+    /**
+     * Creates a streaming message via the OpenRouter Anthropic-compatible Messages API, yielding SSE events.
+     *
+     * @param \MichaelFrank\OpenRouter\Requests\Anthropic\AnthropicMessageRequest $request
+     * @return \Generator<int, \MichaelFrank\OpenRouter\Responses\Anthropic\AnthropicStreamEvent>
+     * @throws \MichaelFrank\OpenRouter\Exceptions\OpenRouterException
+     */
+    public function streamMessages(\MichaelFrank\OpenRouter\Requests\Anthropic\AnthropicMessageRequest $request): \Generator;
+
+    /**
      * Generates text embeddings for the input.
      *
      * @param \MichaelFrank\OpenRouter\Requests\EmbeddingRequest $request

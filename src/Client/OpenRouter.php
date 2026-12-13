@@ -15,11 +15,13 @@ use MichaelFrank\OpenRouter\Exceptions\ApiRequestException;
 use MichaelFrank\OpenRouter\Exceptions\ConfigurationException;
 use MichaelFrank\OpenRouter\Exceptions\NetworkException;
 use MichaelFrank\OpenRouter\Exceptions\ValidationException;
+use MichaelFrank\OpenRouter\Http\AnthropicSseStreamParser;
 use MichaelFrank\OpenRouter\Http\ImageSseStreamParser;
 use MichaelFrank\OpenRouter\Http\JsonResponseValidator;
 use MichaelFrank\OpenRouter\Http\ResponseSseStreamParser;
 use MichaelFrank\OpenRouter\Http\SseStreamParser;
 use MichaelFrank\OpenRouter\Metadata\ResponseMetadata;
+use MichaelFrank\OpenRouter\Requests\Anthropic\AnthropicMessageRequest;
 use MichaelFrank\OpenRouter\Requests\AudioSpeechRequest;
 use MichaelFrank\OpenRouter\Requests\AudioTranscriptionRequest;
 use MichaelFrank\OpenRouter\Requests\Batches\BatchCreateRequest;
@@ -30,6 +32,7 @@ use MichaelFrank\OpenRouter\Requests\ImageGenerationRequest;
 use MichaelFrank\OpenRouter\Requests\ModelListQuery;
 use MichaelFrank\OpenRouter\Requests\RerankRequest;
 use MichaelFrank\OpenRouter\Requests\Responses\ResponsesRequest;
+use MichaelFrank\OpenRouter\Responses\Anthropic\AnthropicMessageResponse;
 use MichaelFrank\OpenRouter\Responses\AudioSpeechResponse;
 use MichaelFrank\OpenRouter\Responses\AudioTranscriptionResponse;
 use MichaelFrank\OpenRouter\Responses\Batches\BatchDeletionResponse;
@@ -195,6 +198,34 @@ final class OpenRouter implements OpenRouterInterface
         $response = $this->sendRequest($psrRequest);
 
         $parser = new ResponseSseStreamParser();
+        yield from $parser->parse($response);
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function messages(AnthropicMessageRequest $request): AnthropicMessageResponse
+    {
+        $psrRequest = $this->requestBuilder->buildAnthropicMessageRequest($request);
+        $response = $this->sendRequest($psrRequest);
+
+        $validator = new JsonResponseValidator();
+        $payload = $validator->decode($response);
+
+        return AnthropicMessageResponse::fromArray($payload, ResponseMetadata::fromResponse($response));
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function streamMessages(AnthropicMessageRequest $request): \Generator
+    {
+        $streamRequest = $request->withStream(true);
+
+        $psrRequest = $this->requestBuilder->buildAnthropicMessageRequest($streamRequest);
+        $response = $this->sendRequest($psrRequest);
+
+        $parser = new AnthropicSseStreamParser();
         yield from $parser->parse($response);
     }
 

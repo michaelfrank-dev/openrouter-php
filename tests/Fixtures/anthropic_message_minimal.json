@@ -1,0 +1,13 @@
+{
+  "id": "msg_min_001",
+  "type": "message",
+  "role": "assistant",
+  "model": "anthropic/claude-haiku-4.5",
+  "content": [
+    {
+      "type": "text",
+      "text": "Hello from Anthropic API!"
+    }
+  ],
+  "stop_reason": "end_turn"
+}

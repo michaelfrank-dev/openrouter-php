@@ -9,6 +9,7 @@ use Http\Discovery\Psr17FactoryDiscovery;
 use MichaelFrank\OpenRouter\Client\OpenRouter;
 use MichaelFrank\OpenRouter\Enums\BatchStatus;
 use MichaelFrank\OpenRouter\Exceptions\ApiRequestException;
+use MichaelFrank\OpenRouter\Requests\Anthropic\AnthropicMessageRequest;
 use MichaelFrank\OpenRouter\Requests\AudioSpeechRequest;
 use MichaelFrank\OpenRouter\Requests\AudioTranscriptionRequest;
 use MichaelFrank\OpenRouter\Requests\Batches\BatchCreateRequest;
@@ -1283,6 +1284,142 @@ final class SdkIntegrationTest extends TestCase
             $metadata = $e->getMetadata();
             $this->assertNotNull($metadata);
             $this->assertSame('req-err-400', $metadata->requestId);
+        }
+    }
+
+    public function testAnthropicMessagesWithFallbacksIntegration(): void
+    {
+        $fixture = file_get_contents(__DIR__ . '/../Fixtures/anthropic_message_full.json');
+        $this->assertIsString($fixture);
+
+        $headers = [
+            'x-generation-id' => 'gen-anth-200',
+            'x-ratelimit-limit' => '150',
+            'x-ratelimit-remaining' => '149',
+        ];
+        $response = new Response(200, $headers, $fixture);
+
+        /** @var \PHPUnit\Framework\MockObject\MockObject&ClientInterface $mock */
+        $mock = $this->clientMock;
+        $mock->expects($this->once())
+            ->method('sendRequest')
+            ->with($this->callback(function (\Psr\Http\Message\RequestInterface $request): bool {
+                $this->assertSame('POST', $request->getMethod());
+                $this->assertSame('/api/v1/messages', $request->getUri()->getPath());
+                $this->assertSame('Bearer sk-or-test-key', $request->getHeaderLine('Authorization'));
+                $this->assertSame('application/json', $request->getHeaderLine('Content-Type'));
+                $this->assertSame('2023-06-01', $request->getHeaderLine('anthropic-version'));
+
+                $decoded = json_decode((string) $request->getBody(), true, 512, JSON_THROW_ON_ERROR);
+                $this->assertIsArray($decoded);
+                $this->assertSame('anthropic/claude-opus-4', $decoded['model'] ?? null);
+                $this->assertSame(512, $decoded['max_tokens'] ?? null);
+                $this->assertSame([
+                    ['model' => 'anthropic/claude-sonnet-4'],
+                    ['model' => 'anthropic/claude-haiku-4.5'],
+                ], $decoded['fallbacks'] ?? null);
+                $this->assertArrayNotHasKey('anthropic_version', $decoded);
+                $this->assertArrayNotHasKey('stream', $decoded);
+
+                return true;
+            }))
+            ->willReturn($response);
+
+        $client = $this->getClient();
+        $request = (new AnthropicMessageRequest(
+            model: 'anthropic/claude-opus-4',
+            maxTokens: 512,
+            messages: [new UserMessage('Check weather in Recife')],
+        ))->withFallbacks(['anthropic/claude-sonnet-4', 'anthropic/claude-haiku-4.5']);
+
+        $messageResponse = $client->messages($request);
+
+        $this->assertSame('msg_full_002', $messageResponse->id);
+        $this->assertSame('anthropic/claude-sonnet-4', $messageResponse->model);
+        $this->assertSame('Checking Recife weather... It is sunny.', $messageResponse->getText());
+        $this->assertSame('gen-anth-200', $messageResponse->metadata->requestId);
+        $this->assertSame(150, $messageResponse->metadata->rateLimit->limit);
+    }
+
+    public function testStreamAnthropicMessagesForcesStreamAndYieldsEventsIntegration(): void
+    {
+        $sse = file_get_contents(__DIR__ . '/../Fixtures/anthropic_message_stream.sse');
+        $this->assertIsString($sse);
+
+        $response = new Response(200, ['Content-Type' => 'text/event-stream'], $sse);
+
+        /** @var \PHPUnit\Framework\MockObject\MockObject&ClientInterface $mock */
+        $mock = $this->clientMock;
+        $mock->expects($this->once())
+            ->method('sendRequest')
+            ->with($this->callback(function (\Psr\Http\Message\RequestInterface $request): bool {
+                $this->assertSame('POST', $request->getMethod());
+                $this->assertSame('/api/v1/messages', $request->getUri()->getPath());
+                $this->assertSame('2024-06-01', $request->getHeaderLine('anthropic-version'));
+
+                $decoded = json_decode((string) $request->getBody(), true, 512, JSON_THROW_ON_ERROR);
+                $this->assertIsArray($decoded);
+                $this->assertTrue($decoded['stream'] ?? false);
+                $this->assertSame('anthropic/claude-haiku-4.5', $decoded['model'] ?? null);
+                $this->assertSame(['anthropic/claude-haiku-4.5'], $decoded['models'] ?? null);
+
+                return true;
+            }))
+            ->willReturn($response);
+
+        $client = $this->getClient();
+        $request = AnthropicMessageRequest::fromModels(
+            models: ['anthropic/claude-haiku-4.5'],
+            maxTokens: 64,
+            messages: [new UserMessage('Diga oi')],
+            anthropicVersion: '2024-06-01',
+        );
+
+        $events = iterator_to_array($client->streamMessages($request));
+
+        $this->assertCount(12, $events);
+        $this->assertSame('message_start', $events[0]->type);
+        $this->assertSame('Oi', $events[5]->textDelta);
+        $this->assertSame('!', $events[6]->textDelta);
+        $this->assertSame('message_delta', $events[10]->type);
+        $this->assertSame(7, $events[10]->usage?->outputTokens);
+        $this->assertSame('message_stop', $events[11]->type);
+    }
+
+    public function testAnthropicMessagesHttpErrorMapsToApiRequestExceptionIntegration(): void
+    {
+        $errorBody = json_encode([
+            'type' => 'error',
+            'error' => [
+                'type' => 'invalid_request_error',
+                'message' => 'fallbacks cannot exceed 3 items',
+            ],
+        ], JSON_THROW_ON_ERROR);
+
+        $response = new Response(400, ['x-generation-id' => 'gen-anth-err-400'], $errorBody);
+
+        /** @var \PHPUnit\Framework\MockObject\MockObject&ClientInterface $mock */
+        $mock = $this->clientMock;
+        $mock->expects($this->once())
+            ->method('sendRequest')
+            ->willReturn($response);
+
+        $client = $this->getClient();
+        $request = new AnthropicMessageRequest(
+            model: 'anthropic/claude-haiku-4.5',
+            maxTokens: 16,
+            messages: [new UserMessage('Hi')],
+        );
+
+        try {
+            $client->messages($request);
+            $this->fail('Expected ApiRequestException was not thrown.');
+        } catch (ApiRequestException $e) {
+            $this->assertSame(400, $e->getStatusCode());
+            $this->assertSame($errorBody, $e->getResponseBody());
+            $metadata = $e->getMetadata();
+            $this->assertNotNull($metadata);
+            $this->assertSame('gen-anth-err-400', $metadata->requestId);
         }
     }
 }

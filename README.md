@@ -22,6 +22,7 @@ This is an *unofficial*, community-maintained PHP SDK for the OpenRouter API. It
 > This SDK does not yet have all OpenRouter endpoints and options implemented. Currently implemented features and endpoints include:
 > - **Chat Completions:** Standard completions (`completions`) and real-time SSE streaming (`streamCompletions`).
 > - **Responses API:** Stateless responses (`responses`) and event-based SSE streaming (`streamResponses`) with model fallbacks, reasoning, structured outputs, and server/client tools.
+> - **Anthropic Messages API:** Anthropic-compatible messages (`messages`) and SSE streaming (`streamMessages`) with `fallbacks` (`[{ "model": "..." }]`), `models`, extended thinking, tool use, and `anthropic-version` header control.
 > - **Provider Routing & Fallbacks:** Model fallbacks, provider sorting (price, throughput, latency), percentile cutoffs, max pricing, and service tier selection (`ServiceTier`).
 > - **Server-Side Tools:** Model-driven Web Search (`OpenRouterWebSearchTool`), Web Fetch (`OpenRouterWebFetchTool`), Image Generation (`OpenRouterImageGenerationTool`), and SpaceXAI X Search (`SpaceXXSearchTool`).
 > - **Routing-Level Grounding & Filters:** Model-agnostic web search options (`WebSearchOptions`) and X/Twitter search filtering (`XSearchFilter`).
@@ -182,6 +183,42 @@ foreach ($client->streamResponses($request) as $event) {
     }
 }
 ```
+
+### Anthropic Messages API (`POST /messages`)
+
+OpenRouter's Anthropic-compatible Messages endpoint supports native `fallbacks` (`[{ "model": "..." }]`), ordered `models` routing, extended `thinking`, tool use, and Anthropic SSE streaming:
+
+```php
+use MichaelFrank\OpenRouter\Requests\Anthropic\AnthropicMessageRequest;
+use MichaelFrank\OpenRouter\Requests\Messages\UserMessage;
+
+// Primary model + Anthropic-native fallbacks (mutually exclusive with `models`)
+$request = (new AnthropicMessageRequest(
+    model: '~anthropic/claude-sonnet-latest',
+    maxTokens: 256,
+    messages: [new UserMessage('Explain model fallbacks in one sentence.')],
+    system: 'Be concise.',
+))->withFallbacks(['~anthropic/claude-haiku-latest', '~openai/gpt-mini-latest']);
+
+$response = $client->messages($request);
+echo 'Served by: ' . $response->model . "\n";
+echo $response->getText() ?? '';
+
+// Or use an ordered `models` list directly:
+// $request = AnthropicMessageRequest::fromModels(['~anthropic/claude-haiku-latest', '~openai/gpt-mini-latest'], 256, [new UserMessage('Hi!')]);
+
+// Streaming Anthropic SSE events
+foreach ($client->streamMessages($request) as $event) {
+    if ($event->type === 'content_block_delta' && $event->textDelta !== null) {
+        echo $event->textDelta;
+    } elseif ($event->type === 'message_delta' && $event->usage !== null) {
+        echo "\nOutput tokens: " . ($event->usage->outputTokens ?? 0) . "\n";
+    }
+}
+```
+
+> [!NOTE]
+> OpenRouter currently enforces a server-side maximum of **3 entries** in `fallbacks` or `models`, requires a primary `model` string on every `/messages` request (so `AnthropicMessageRequest::fromModels()` automatically populates `model` from the first entry), rejects requests combining both `fallbacks` and `models`, and rejects per-fallback parameter overrides (such as `max_tokens` or `thinking`) inside `fallbacks`. The SDK models each fallback entry via `AnthropicFallback` (`{"model": "..."}`) and prevents invalid `fallbacks` + `models` combinations client-side.
 
 ### Service Tiers (Cost & Latency Tradeoffs)
 

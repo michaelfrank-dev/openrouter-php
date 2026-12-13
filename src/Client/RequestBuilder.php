@@ -8,6 +8,7 @@ use Psr\Http\Message\RequestFactoryInterface;
 use Psr\Http\Message\RequestInterface;
 use Psr\Http\Message\StreamFactoryInterface;
 use Psr\Http\Message\UriFactoryInterface;
+use MichaelFrank\OpenRouter\Requests\Anthropic\AnthropicMessageRequest;
 use MichaelFrank\OpenRouter\Requests\AudioSpeechRequest;
 use MichaelFrank\OpenRouter\Requests\AudioTranscriptionRequest;
 use MichaelFrank\OpenRouter\Requests\Batches\BatchCreateRequest;
@@ -110,6 +111,23 @@ final readonly class RequestBuilder
     public function buildResponsesRequest(ResponsesRequest $request): RequestInterface
     {
         return $this->createRequest('POST', 'responses', $request->toArray());
+    }
+
+    /**
+     * Builds OpenRouter Anthropic Messages API request.
+     *
+     * @param AnthropicMessageRequest $request
+     * @return RequestInterface
+     */
+    public function buildAnthropicMessageRequest(AnthropicMessageRequest $request): RequestInterface
+    {
+        $psrRequest = $this->createRequest('POST', 'messages', $request->toArray());
+
+        if ($request->anthropicVersion !== null && trim($request->anthropicVersion) !== '') {
+            $psrRequest = $psrRequest->withHeader('anthropic-version', $request->anthropicVersion);
+        }
+
+        return $psrRequest;
     }
 
     /**
