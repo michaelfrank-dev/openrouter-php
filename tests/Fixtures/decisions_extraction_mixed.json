@@ -1,0 +1,107 @@
+{
+  "id": "gen-dec-mixed-998877",
+  "model": "liquid/d1.2",
+  "provider": "Liquid",
+  "truncated": false,
+  "state_text": "Invoice INV-2291 issued 2026-09-02, net 30. Contacts: Dana Ruiz, Priya Shah. Total $1080.",
+  "answers": {
+    "invoice_number": {
+      "type": "extract_text",
+      "value": "INV-2291",
+      "guess": "INV-2291",
+      "span": [8, 16],
+      "p_null": 0.001,
+      "confidence": 0.99,
+      "source": "state",
+      "spell_confidence": 0.998
+    },
+    "total": {
+      "type": "extract_number",
+      "value": 1080,
+      "guess": 1080.0,
+      "unit": "USD",
+      "span": [78, 83],
+      "p_null": 0.002,
+      "confidence": 0.985
+    },
+    "contacts": {
+      "type": "multi_extract_text",
+      "value": ["Dana Ruiz", "Priya Shah", "Acme Corp"],
+      "guess": ["Dana Ruiz", "Priya Shah", "Acme Corp"],
+      "spans": [[45, 54], null, [68, 77]],
+      "confidences": [0.97, 0.96, 0.92],
+      "p_null": 0.01,
+      "confidence": 0.96
+    },
+    "days_to_pay": {
+      "type": "extract_estimate",
+      "value": 30,
+      "guess": 30,
+      "unit": "day",
+      "mean": 31.2,
+      "median": 30.0,
+      "p10": 15.0,
+      "p90": 45.0,
+      "p_below": 0.02,
+      "p_above": 0.05,
+      "quantiles": {
+        "0.25": 24.0,
+        "0.75": 36.0
+      },
+      "p_null": 0.0,
+      "confidence": 0.91
+    },
+    "monthly_revenue": {
+      "type": "extract_forecast",
+      "value": [1000, 1200],
+      "mean": [1010, 1215],
+      "median": [1000, 1200],
+      "p10": [850, 980],
+      "p90": [1150, 1450],
+      "steps": [
+        {
+          "value": 1000,
+          "guess": 1000,
+          "mean": 1010,
+          "median": 1000,
+          "p10": 850,
+          "p90": 1150,
+          "p_below": 0.01,
+          "p_above": 0.02,
+          "quantiles": {"0.5": 1000},
+          "p_null": 0.0,
+          "confidence": 0.88
+        },
+        {
+          "value": 1200,
+          "guess": 1200,
+          "mean": 1215,
+          "median": 1200,
+          "p10": 980,
+          "p90": 1450,
+          "confidence": 0.84
+        }
+      ],
+      "confidence": 0.86
+    }
+  },
+  "annotations": [
+    {
+      "type": "url_citation",
+      "url_citation": {
+        "url": "https://example.com/invoice-policy",
+        "title": "Invoice Policy",
+        "content": "Net 30 payment terms"
+      }
+    }
+  ],
+  "usage": {
+    "input_tokens": 220,
+    "output_tokens": 45,
+    "cost": 0.00012,
+    "state_tokens": 110,
+    "image_tokens": 64,
+    "schema_tokens": 46,
+    "passes": 2
+  }
+}

@@ -22,6 +22,8 @@ final readonly class ModelListQuery implements \JsonSerializable
      * @param string|null $supportedParameters
      * @param string|null $search
      * @param string|null $cursor
+     * @param string|null $inputModalities
+     * @param string|null $endpoints
      */
     public function __construct(
         public ?ModelListSort $sort = null,
@@ -30,6 +32,8 @@ final readonly class ModelListQuery implements \JsonSerializable
         public ?string $supportedParameters = null,
         public ?string $search = null,
         public ?string $cursor = null,
+        public ?string $inputModalities = null,
+        public ?string $endpoints = null,
     ) {
     }
 
@@ -59,6 +63,12 @@ final readonly class ModelListQuery implements \JsonSerializable
         }
         if ($this->cursor !== null) {
             $data['cursor'] = $this->cursor;
+        }
+        if ($this->inputModalities !== null) {
+            $data['input_modalities'] = $this->inputModalities;
+        }
+        if ($this->endpoints !== null) {
+            $data['endpoints'] = $this->endpoints;
         }
 
         return $data;

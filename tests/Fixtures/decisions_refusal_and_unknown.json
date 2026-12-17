@@ -1,0 +1,24 @@
+{
+  "id": "gen-dec-refusal-001",
+  "model": "typesafe/jev-1.14",
+  "provider": "TypeSafe",
+  "answers": {
+    "safe_question": {
+      "type": "noul",
+      "noul": 0.92,
+      "confidence": 0.92
+    },
+    "flagged_question": {
+      "type": "refusal"
+    },
+    "future_question": {
+      "type": "quantum_verdict",
+      "score": 0.77
+    }
+  },
+  "usage": {
+    "input_tokens": 80,
+    "output_tokens": 0,
+    "cost": 0.00001
+  }
+}

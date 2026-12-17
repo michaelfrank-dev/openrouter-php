@@ -27,6 +27,7 @@ use MichaelFrank\OpenRouter\Requests\AudioTranscriptionRequest;
 use MichaelFrank\OpenRouter\Requests\Batches\BatchCreateRequest;
 use MichaelFrank\OpenRouter\Requests\Batches\BatchListQuery;
 use MichaelFrank\OpenRouter\Requests\CompletionRequest;
+use MichaelFrank\OpenRouter\Requests\Decisions\DecisionsRequest;
 use MichaelFrank\OpenRouter\Requests\EmbeddingRequest;
 use MichaelFrank\OpenRouter\Requests\ImageGenerationRequest;
 use MichaelFrank\OpenRouter\Requests\ModelListQuery;
@@ -40,6 +41,7 @@ use MichaelFrank\OpenRouter\Responses\Batches\BatchListResponse;
 use MichaelFrank\OpenRouter\Responses\Batches\BatchResponse;
 use MichaelFrank\OpenRouter\Responses\ChatCompletionResponse;
 use MichaelFrank\OpenRouter\Responses\CreditsResponse;
+use MichaelFrank\OpenRouter\Responses\Decisions\DecisionsResponse;
 use MichaelFrank\OpenRouter\Responses\EmbeddingResponse;
 use MichaelFrank\OpenRouter\Responses\GenerationResponse;
 use MichaelFrank\OpenRouter\Responses\ImageGenerationResponse;
@@ -469,5 +471,19 @@ final class OpenRouter implements OpenRouterInterface
         $payload = $validator->decode($response);
 
         return BatchDeletionResponse::fromArray($payload, ResponseMetadata::fromResponse($response));
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function decisions(DecisionsRequest $request): DecisionsResponse
+    {
+        $psrRequest = $this->requestBuilder->buildDecisionsRequest($request);
+        $response = $this->sendRequest($psrRequest);
+
+        $validator = new JsonResponseValidator();
+        $payload = $validator->decode($response);
+
+        return DecisionsResponse::fromArray($payload, ResponseMetadata::fromResponse($response));
     }
 }

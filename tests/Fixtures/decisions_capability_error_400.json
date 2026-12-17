@@ -1,0 +1,16 @@
+{
+  "error": {
+    "code": 400,
+    "message": "Perplexity does not accept multi_extract_number questions; question \"total\" is a multi_extract_number. On Perplexity, perplexity/pplx-decider-v1.3 accepts noul, predicate, choice, score, extract_text and multi_extract_text questions",
+    "metadata": {
+      "accepted_question_types": [
+        "noul",
+        "predicate",
+        "choice",
+        "score",
+        "extract_text",
+        "multi_extract_text"
+      ]
+    }
+  }
+}

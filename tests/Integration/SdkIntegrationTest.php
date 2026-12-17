@@ -8,7 +8,9 @@ use GuzzleHttp\Psr7\Response;
 use Http\Discovery\Psr17FactoryDiscovery;
 use MichaelFrank\OpenRouter\Client\OpenRouter;
 use MichaelFrank\OpenRouter\Enums\BatchStatus;
+use MichaelFrank\OpenRouter\Enums\DecisionAnswerType;
 use MichaelFrank\OpenRouter\Exceptions\ApiRequestException;
+use MichaelFrank\OpenRouter\Exceptions\ApiResponseException;
 use MichaelFrank\OpenRouter\Requests\Anthropic\AnthropicMessageRequest;
 use MichaelFrank\OpenRouter\Requests\AudioSpeechRequest;
 use MichaelFrank\OpenRouter\Requests\AudioTranscriptionRequest;
@@ -19,6 +21,8 @@ use MichaelFrank\OpenRouter\Requests\Batches\BatchListQuery;
 use MichaelFrank\OpenRouter\Requests\Batches\BatchProviderRouting;
 use MichaelFrank\OpenRouter\Requests\CompletionOptions;
 use MichaelFrank\OpenRouter\Requests\CompletionRequest;
+use MichaelFrank\OpenRouter\Requests\Decisions\DecisionQuestion;
+use MichaelFrank\OpenRouter\Requests\Decisions\DecisionsRequest;
 use MichaelFrank\OpenRouter\Requests\EmbeddingRequest;
 use MichaelFrank\OpenRouter\Requests\Messages\SystemMessage;
 use MichaelFrank\OpenRouter\Requests\Messages\UserMessage;
@@ -890,7 +894,7 @@ final class SdkIntegrationTest extends TestCase
         try {
             $client->completions($request);
             $this->fail('Expected ApiRequestException was not thrown.');
-        } catch (\MichaelFrank\OpenRouter\Exceptions\ApiRequestException $e) {
+        } catch (ApiRequestException $e) {
             $this->assertSame(403, $e->getStatusCode());
             $this->assertSame($errorBody, $e->getResponseBody());
             $this->assertSame('gen-err-403', $e->getMetadata()?->requestId);
@@ -1010,7 +1014,7 @@ final class SdkIntegrationTest extends TestCase
         try {
             $client->modelEndpoints('openai', 'non-existent-model');
             $this->fail('Expected ApiRequestException was not thrown.');
-        } catch (\MichaelFrank\OpenRouter\Exceptions\ApiRequestException $e) {
+        } catch (ApiRequestException $e) {
             $this->assertSame(404, $e->getStatusCode());
             $this->assertSame($errorBody, $e->getResponseBody());
         }
@@ -1421,5 +1425,124 @@ final class SdkIntegrationTest extends TestCase
             $this->assertNotNull($metadata);
             $this->assertSame('gen-anth-err-400', $metadata->requestId);
         }
+    }
+
+    public function testDecisionsIntegration(): void
+    {
+        $json = file_get_contents(__DIR__ . '/../Fixtures/decisions_judgment_full.json');
+        $this->assertIsString($json);
+
+        $response = new Response(
+            200,
+            [
+                'x-generation-id' => 'gen-dec-200',
+                'x-ratelimit-limit' => '200',
+                'x-ratelimit-remaining' => '199',
+                'x-ratelimit-reset' => '30',
+            ],
+            $json
+        );
+
+        /** @var \PHPUnit\Framework\MockObject\MockObject&ClientInterface $mock */
+        $mock = $this->clientMock;
+        $mock->expects($this->once())
+            ->method('sendRequest')
+            ->with($this->callback(function (\Psr\Http\Message\RequestInterface $request): bool {
+                $this->assertSame('POST', $request->getMethod());
+                $this->assertSame('/api/v1/decisions', $request->getUri()->getPath());
+                $this->assertSame('Bearer sk-or-test-key', $request->getHeaderLine('Authorization'));
+                $this->assertSame('application/json', $request->getHeaderLine('Content-Type'));
+
+                $decoded = json_decode((string) $request->getBody(), true, 512, JSON_THROW_ON_ERROR);
+                $this->assertIsArray($decoded);
+                $this->assertSame('typesafe/jev-1.14', $decoded['model'] ?? null);
+                $this->assertSame('Customer ticket text', $decoded['state'] ?? null);
+                $this->assertIsArray($decoded['questions'] ?? null);
+                $this->assertArrayHasKey('is_churn_risk', $decoded['questions']);
+                $this->assertArrayHasKey('department', $decoded['questions']);
+
+                return true;
+            }))
+            ->willReturn($response);
+
+        $client = $this->getClient();
+        $request = new DecisionsRequest(
+            model: 'typesafe/jev-1.14',
+            questions: [
+                'is_churn_risk' => DecisionQuestion::noul('Is customer churning?'),
+                'department' => DecisionQuestion::choice(['billing' => 'Invoices', 'sales' => 'Contracts']),
+            ],
+            state: 'Customer ticket text',
+        );
+
+        $decisionsResponse = $client->decisions($request);
+
+        $this->assertSame('gen-dec-1791209504-cXRBLHSCBmsjQX93jkWe', $decisionsResponse->id);
+        $this->assertSame('TypeSafe', $decisionsResponse->provider);
+        $this->assertSame(0.0412, $decisionsResponse->requireAnswer('is_churn_risk', DecisionAnswerType::Noul)->noul);
+        $this->assertSame('billing', $decisionsResponse->requireAnswer('department', DecisionAnswerType::Choice)->choice);
+        $this->assertSame('gen-dec-200', $decisionsResponse->metadata->requestId);
+        $this->assertSame(200, $decisionsResponse->metadata->rateLimit->limit);
+    }
+
+    public function testDecisionsCapabilityErrorMapsToApiRequestExceptionIntegration(): void
+    {
+        $errorBody = file_get_contents(__DIR__ . '/../Fixtures/decisions_capability_error_400.json');
+        $this->assertIsString($errorBody);
+
+        $response = new Response(400, ['x-generation-id' => 'gen-dec-err-400'], $errorBody);
+
+        /** @var \PHPUnit\Framework\MockObject\MockObject&ClientInterface $mock */
+        $mock = $this->clientMock;
+        $mock->expects($this->once())
+            ->method('sendRequest')
+            ->willReturn($response);
+
+        $client = $this->getClient();
+        $request = new DecisionsRequest(
+            model: 'perplexity/pplx-decider-v1.3',
+            questions: [
+                'total' => DecisionQuestion::multiExtractNumber('Extract totals'),
+            ],
+            state: 'Totals: 10, 20',
+        );
+
+        try {
+            $client->decisions($request);
+            $this->fail('Expected ApiRequestException was not thrown.');
+        } catch (ApiRequestException $e) {
+            $this->assertSame(400, $e->getStatusCode());
+            $this->assertSame($errorBody, $e->getResponseBody());
+            $this->assertSame('gen-dec-err-400', $e->getMetadata()?->requestId);
+        }
+    }
+
+    public function testDecisionsInBodyErrorMapsToApiResponseExceptionIntegration(): void
+    {
+        $body = json_encode([
+            'error' => [
+                'code' => 502,
+                'message' => 'Upstream decision provider timed out',
+            ],
+        ], JSON_THROW_ON_ERROR);
+
+        $response = new Response(200, ['x-generation-id' => 'gen-dec-err-200'], $body);
+
+        /** @var \PHPUnit\Framework\MockObject\MockObject&ClientInterface $mock */
+        $mock = $this->clientMock;
+        $mock->expects($this->once())
+            ->method('sendRequest')
+            ->willReturn($response);
+
+        $client = $this->getClient();
+        $request = new DecisionsRequest(
+            model: 'liquid/d1.2',
+            questions: ['ok' => DecisionQuestion::noul('Valid?')],
+            state: 'Some state',
+        );
+
+        $this->expectException(ApiResponseException::class);
+        $this->expectExceptionMessage('Upstream decision provider timed out');
+        $client->decisions($request);
     }
 }

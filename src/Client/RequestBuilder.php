@@ -14,6 +14,7 @@ use MichaelFrank\OpenRouter\Requests\AudioTranscriptionRequest;
 use MichaelFrank\OpenRouter\Requests\Batches\BatchCreateRequest;
 use MichaelFrank\OpenRouter\Requests\Batches\BatchListQuery;
 use MichaelFrank\OpenRouter\Requests\CompletionRequest;
+use MichaelFrank\OpenRouter\Requests\Decisions\DecisionsRequest;
 use MichaelFrank\OpenRouter\Requests\EmbeddingRequest;
 use MichaelFrank\OpenRouter\Requests\ImageGenerationRequest;
 use MichaelFrank\OpenRouter\Requests\ModelListQuery;
@@ -322,5 +323,16 @@ final readonly class RequestBuilder
     public function buildDeleteBatchRequest(string $id): RequestInterface
     {
         return $this->createRequest('DELETE', 'batches/' . urlencode($id));
+    }
+
+    /**
+     * Builds Decisions API request.
+     *
+     * @param DecisionsRequest $request
+     * @return RequestInterface
+     */
+    public function buildDecisionsRequest(DecisionsRequest $request): RequestInterface
+    {
+        return $this->createRequest('POST', 'decisions', $request->toArray());
     }
 }

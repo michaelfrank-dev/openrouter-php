@@ -35,6 +35,7 @@ final class ProviderPreferences implements \JsonSerializable
      * @param array{prompt?: string, completion?: string, image?: string, request?: string, audio?: string}|null $maxPrice
      * @param array<string>|null $requireFeature
      * @param array<Quantization>|null $quantizations
+     * @param array<string, array<string, mixed>>|null $options Provider-specific options keyed by provider slug
      */
     public function __construct(
         public readonly ?array $order = null,
@@ -51,6 +52,7 @@ final class ProviderPreferences implements \JsonSerializable
         public readonly ?array $maxPrice = null,
         public readonly ?array $requireFeature = null,
         public readonly ?array $quantizations = null,
+        public readonly ?array $options = null,
     ) {
     }
 
@@ -134,6 +136,10 @@ final class ProviderPreferences implements \JsonSerializable
             );
         }
 
+        if ($this->options !== null && $this->options !== []) {
+            $data['options'] = $this->options;
+        }
+
         return $data;
     }
 
@@ -170,6 +176,7 @@ final class ProviderPreferences implements \JsonSerializable
             maxPrice: $this->maxPrice,
             requireFeature: $this->requireFeature,
             quantizations: $this->quantizations,
+            options: $this->options,
         );
     }
 
@@ -196,6 +203,7 @@ final class ProviderPreferences implements \JsonSerializable
             maxPrice: $this->maxPrice,
             requireFeature: $this->requireFeature,
             quantizations: $this->quantizations,
+            options: $this->options,
         );
     }
 
@@ -222,6 +230,7 @@ final class ProviderPreferences implements \JsonSerializable
             maxPrice: $this->maxPrice,
             requireFeature: $this->requireFeature,
             quantizations: $this->quantizations,
+            options: $this->options,
         );
     }
 
@@ -248,6 +257,7 @@ final class ProviderPreferences implements \JsonSerializable
             maxPrice: $this->maxPrice,
             requireFeature: $this->requireFeature,
             quantizations: $this->quantizations,
+            options: $this->options,
         );
     }
 
@@ -274,6 +284,7 @@ final class ProviderPreferences implements \JsonSerializable
             maxPrice: $this->maxPrice,
             requireFeature: $this->requireFeature,
             quantizations: $this->quantizations,
+            options: $this->options,
         );
     }
 
@@ -300,6 +311,7 @@ final class ProviderPreferences implements \JsonSerializable
             maxPrice: $this->maxPrice,
             requireFeature: $this->requireFeature,
             quantizations: $this->quantizations,
+            options: $this->options,
         );
     }
 
@@ -326,6 +338,7 @@ final class ProviderPreferences implements \JsonSerializable
             maxPrice: $this->maxPrice,
             requireFeature: $this->requireFeature,
             quantizations: $this->quantizations,
+            options: $this->options,
         );
     }
 
@@ -352,6 +365,7 @@ final class ProviderPreferences implements \JsonSerializable
             maxPrice: $this->maxPrice,
             requireFeature: $this->requireFeature,
             quantizations: $this->quantizations,
+            options: $this->options,
         );
     }
 
@@ -378,6 +392,7 @@ final class ProviderPreferences implements \JsonSerializable
             maxPrice: $this->maxPrice,
             requireFeature: $this->requireFeature,
             quantizations: $this->quantizations,
+            options: $this->options,
         );
     }
 
@@ -404,6 +419,7 @@ final class ProviderPreferences implements \JsonSerializable
             maxPrice: $this->maxPrice,
             requireFeature: $this->requireFeature,
             quantizations: $this->quantizations,
+            options: $this->options,
         );
     }
 
@@ -430,6 +446,7 @@ final class ProviderPreferences implements \JsonSerializable
             maxPrice: $this->maxPrice,
             requireFeature: $this->requireFeature,
             quantizations: $this->quantizations,
+            options: $this->options,
         );
     }
 
@@ -456,6 +473,7 @@ final class ProviderPreferences implements \JsonSerializable
             maxPrice: $maxPrice,
             requireFeature: $this->requireFeature,
             quantizations: $this->quantizations,
+            options: $this->options,
         );
     }
 
@@ -482,6 +500,7 @@ final class ProviderPreferences implements \JsonSerializable
             maxPrice: $this->maxPrice,
             requireFeature: $requireFeature,
             quantizations: $this->quantizations,
+            options: $this->options,
         );
     }
 
@@ -508,6 +527,34 @@ final class ProviderPreferences implements \JsonSerializable
             maxPrice: $this->maxPrice,
             requireFeature: $this->requireFeature,
             quantizations: $quantizations,
+            options: $this->options,
+        );
+    }
+
+    /**
+     * Returns a new instance with the updated provider-specific options map.
+     *
+     * @param array<string, array<string, mixed>>|null $options
+     * @return self
+     */
+    public function withOptions(?array $options): self
+    {
+        return new self(
+            order: $this->order,
+            sort: $this->sort,
+            allowFallbacks: $this->allowFallbacks,
+            requireParameters: $this->requireParameters,
+            enforceDistillableText: $this->enforceDistillableText,
+            zdr: $this->zdr,
+            dataCollection: $this->dataCollection,
+            only: $this->only,
+            ignore: $this->ignore,
+            preferredMinThroughput: $this->preferredMinThroughput,
+            preferredMaxLatency: $this->preferredMaxLatency,
+            maxPrice: $this->maxPrice,
+            requireFeature: $this->requireFeature,
+            quantizations: $this->quantizations,
+            options: $options,
         );
     }
 }

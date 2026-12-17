@@ -210,4 +210,13 @@ interface OpenRouterInterface
      * @throws \MichaelFrank\OpenRouter\Exceptions\OpenRouterException
      */
     public function deleteBatch(string $id): \MichaelFrank\OpenRouter\Responses\Batches\BatchDeletionResponse;
+
+    /**
+     * Submits application state and typed judgment or extraction questions to the Decisions API.
+     *
+     * @param \MichaelFrank\OpenRouter\Requests\Decisions\DecisionsRequest $request
+     * @return \MichaelFrank\OpenRouter\Responses\Decisions\DecisionsResponse
+     * @throws \MichaelFrank\OpenRouter\Exceptions\OpenRouterException
+     */
+    public function decisions(\MichaelFrank\OpenRouter\Requests\Decisions\DecisionsRequest $request): \MichaelFrank\OpenRouter\Responses\Decisions\DecisionsResponse;
 }

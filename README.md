@@ -12,7 +12,7 @@ This is an *unofficial*, community-maintained PHP SDK for the OpenRouter API. It
 - Static analysis typing (PHPStan level 9, Psalm level 1)
 - Request-side extensible wrappers (no hardcoded enums for API-extensible keys)
 - Immutable option and request configurations
-- Fully supports completions, streaming, embeddings, reranking, speech, transcriptions, image generation, and key checking
+- Fully supports completions, streaming, decisions, embeddings, reranking, speech, transcriptions, image generation, and key checking
 - OpenRouter-native features: routing preferences, fallback models, server tools (Web Search & Fetch)
 - Strict client-side request validation (e.g., verifying mutually exclusive search engine constraints)
 - Built-in Response Metadata & Rate limit tracking
@@ -23,6 +23,7 @@ This is an *unofficial*, community-maintained PHP SDK for the OpenRouter API. It
 > - **Chat Completions:** Standard completions (`completions`) and real-time SSE streaming (`streamCompletions`).
 > - **Responses API:** Stateless responses (`responses`) and event-based SSE streaming (`streamResponses`) with model fallbacks, reasoning, structured outputs, and server/client tools.
 > - **Anthropic Messages API:** Anthropic-compatible messages (`messages`) and SSE streaming (`streamMessages`) with `fallbacks` (`[{ "model": "..." }]`), `models`, extended thinking, tool use, and `anthropic-version` header control.
+> - **Decisions API:** Deterministic System One judgments (`noul`, `predicate`, `choice`, `score`, `box`) and typed value extractions (`extract_*`, `multi_extract_*`) with multimodal `assets`, fail-closed answer helpers, and trace observability (`decisions`).
 > - **Provider Routing & Fallbacks:** Model fallbacks, provider sorting (price, throughput, latency), percentile cutoffs, max pricing, and service tier selection (`ServiceTier`).
 > - **Server-Side Tools:** Model-driven Web Search (`OpenRouterWebSearchTool`), Web Fetch (`OpenRouterWebFetchTool`), Image Generation (`OpenRouterImageGenerationTool`), and SpaceXAI X Search (`SpaceXXSearchTool`).
 > - **Routing-Level Grounding & Filters:** Model-agnostic web search options (`WebSearchOptions`) and X/Twitter search filtering (`XSearchFilter`).
@@ -261,6 +262,87 @@ $models = $client->models(
         outputModalities: 'text',
     ),
 );
+
+// Discover Decisions models that accept image inputs
+$decisionModels = $client->models(
+    new ModelListQuery(
+        outputModalities: 'decisions',
+        inputModalities: 'image',
+    ),
+);
+```
+
+### Decisions API (Judgments & Value Extractions)
+
+Use `decisions()` (`POST /api/v1/decisions`) to evaluate application `state` against typed judgment questions (`noul`, `predicate`, `choice`, `score`, `box`) and value extraction questions (`extract_*`, `multi_extract_*`) in a single deterministic request:
+
+```php
+use MichaelFrank\OpenRouter\Enums\DecisionAnswerType;
+use MichaelFrank\OpenRouter\Requests\Decisions\DecisionQuestion;
+use MichaelFrank\OpenRouter\Requests\Decisions\DecisionsRequest;
+
+$request = new DecisionsRequest(
+    model: 'typesafe/jev-1.14',
+    state: 'Customer support ticket: My corporate card upgrade failed with ERR_CARD_DECLINED and my invoice is overdue.',
+    questions: [
+        'is_churn_risk' => DecisionQuestion::noul(
+            instructions: 'Is this customer expressing intent to cancel their account?',
+        ),
+        'department' => DecisionQuestion::choice(
+            criteria: [
+                'billing' => 'Invoices, credit card charges, upgrades, and payment issues.',
+                'technical_support' => 'API bugs, latency, SDK crashes, and integration failures.',
+                'sales' => 'Enterprise contracts, custom volume pricing, and RFPs.',
+            ],
+            instructions: 'Which department should handle this ticket?',
+        ),
+        'urgency' => DecisionQuestion::score(
+            criteria: [
+                'Low priority: general inquiry or cosmetic issue',
+                'Medium priority: normal workflow blocked but workaround exists',
+                'High priority: critical revenue or account access blocked',
+            ],
+            instructions: 'How urgent is this customer issue?',
+        ),
+    ],
+);
+
+$response = $client->decisions($request);
+
+// Fail closed: throws ApiResponseException if the answer is missing, refused, or has an unexpected type
+$department = $response->requireAnswer('department', DecisionAnswerType::Choice);
+$churnRisk = $response->requireAnswer('is_churn_risk', DecisionAnswerType::Noul);
+echo sprintf("Route to %s (churn p=%.2f)\n", $department->choice, $churnRisk->noul);
+```
+
+Value questions (`extract_*` / `multi_extract_*`), reusable base64 `assets` (PNG, JPEG, WebP, PDF), `referenceDate`, and provider-specific `ProviderPreferences::$options` (such as Cloudflare `include_quantiles`) are also supported:
+
+```php
+use MichaelFrank\OpenRouter\Enums\DecisionAnswerType;
+use MichaelFrank\OpenRouter\Requests\Decisions\DecisionAsset;
+use MichaelFrank\OpenRouter\Requests\Decisions\DecisionQuestion;
+use MichaelFrank\OpenRouter\Requests\Decisions\DecisionsRequest;
+use MichaelFrank\OpenRouter\Requests\ProviderPreferences;
+
+$request = new DecisionsRequest(
+    model: 'cloudflare/clairic',
+    state: 'Evaluate invoice receipt_front issued on Sep 2, net 30, total $1080.',
+    questions: [
+        'total' => DecisionQuestion::extractNumber('Total amount', unit: 'USD', decimals: 2),
+        'days_to_pay' => DecisionQuestion::extractEstimate(min: 0, max: 120, unit: 'day'),
+    ],
+    assets: [
+        'receipt_front' => DecisionAsset::image($base64Png),
+    ],
+    referenceDate: '2026-09-02',
+    provider: (new ProviderPreferences())->withOptions([
+        'cloudflare' => ['include_quantiles' => true],
+    ]),
+);
+
+$response = $client->decisions($request);
+$total = $response->requireAnswer('total', DecisionAnswerType::ExtractNumber);
+// Optional supporting excerpts (when returned by the provider) are available via $answer->evidence
 ```
 
 ### Inspecting Model Endpoints & Available Service Tiers

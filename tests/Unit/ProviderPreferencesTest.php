@@ -89,5 +89,12 @@ final class ProviderPreferencesTest extends TestCase
         $p14 = $p13->withQuantizations($quant);
         $this->assertNotSame($p13, $p14);
         $this->assertSame($quant, $p14->quantizations);
+
+        // withOptions
+        $options = ['cloudflare' => ['include_quantiles' => true]];
+        $p15 = $p14->withOptions($options);
+        $this->assertNotSame($p14, $p15);
+        $this->assertSame($options, $p15->options);
+        $this->assertSame($options, $p15->toArray()['options']);
     }
 }
